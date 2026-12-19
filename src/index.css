@@ -1,0 +1,29 @@
+:root {
+  --bg: #0f1720;
+  --panel: #18232f;
+  --panel-2: #1f2d3b;
+  --border: #2c3e50;
+  --text: #dbe7f0;
+  --muted: #8ba0b3;
+  --accent: #7cc4ff;
+  --elite: #e8c547;
+  --boss: #e06c75;
+  --hp: #4caf7a;
+  font: 15px/1.4 system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, select, input {
+  font: inherit;
+  color: inherit;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }

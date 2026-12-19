@@ -1,0 +1,5 @@
+# Development environment: https://devenv.sh
+# `devenv shell` gives you Node, npm and git; `devenv up` starts the dev server.
+inputs:
+  nixpkgs:
+    url: github:cachix/devenv-nixpkgs/rolling

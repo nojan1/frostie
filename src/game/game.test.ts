@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest';
+import { data as loaded } from './data';
+import { renderActions, resolveLabel } from './actions';
+import { evaluate } from './expression';
+import { describeRule } from './rules';
+import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnOrder, type GameState } from './state';
+import { evalFormula, resolveStat } from './stats';
+import type { GameData } from './types';
+
+const data: GameData = loaded;
+
+/** Deterministic RNG so shuffles are repeatable. */
+function seeded(seed = 1) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+}
+
+describe('evalFormula', () => {
+  it.each([
+    [5, 3, 5],
+    ['Cx16', 3, 48],
+    ['7xC', 4, 28],
+    ['(3xC)/2', 3, 5], // 4.5 rounds to 5
+    ['21xC/2', 2, 21],
+    ['C+2', 2, 4],
+    ['-', 4, 0],
+    ['[Math.floor(21xC/2)]', 3, 31],
+    ['[Math.floor(3+7x(C/2))]', 3, 13],
+    ['[Math.floor(10xCx3/2)]', 3, 45],
+  ])('%s with C=%i is %i', (value, C, expected) => {
+    expect(evalFormula(value, { C, L: 1 })).toBe(expected);
+  });
+
+  it('returns NaN for unknown expressions instead of evaluating them', () => {
+    expect(evalFormula('alert(1)', { C: 2, L: 1 })).toBeNaN();
+  });
+});
+
+describe('resolveStat', () => {
+  const archer = data.monsters['algox-archer'];
+
+  it('reads normal and elite stats at a level', () => {
+    const normal = resolveStat(archer, 'normal', 1, { C: 4 })!;
+    const elite = resolveStat(archer, 'elite', 1, { C: 4 })!;
+    expect([normal.health, normal.movement, normal.attack]).toEqual([5, 2, 3]);
+    expect([elite.health, elite.attack]).toEqual([8, 4]);
+  });
+
+  it('falls back to baseStat for missing fields', () => {
+    // Elite archer has no movement of its own; baseStat.movement is 2.
+    expect(resolveStat(archer, 'elite', 0, { C: 4 })!.movement).toBe(2);
+  });
+
+  it('evaluates boss health formulas with the character count', () => {
+    const boss = Object.values(data.monsters).find((m) => m.boss && m.stats.some((s) => s.health === 'Cx20'))!;
+    const level = boss.stats.find((s) => s.health === 'Cx20')!.level ?? 0;
+    expect(resolveStat(boss, 'boss', level, { C: 3 })!.health).toBe(60);
+  });
+
+  it('resolves every monster at every level without NaN health', () => {
+    for (const m of Object.values(data.monsters)) {
+      for (const type of m.boss ? (['boss'] as const) : (['normal', 'elite'] as const)) {
+        for (let level = 0; level <= 7; level++) {
+          const stat = resolveStat(m, type, level, { C: 4 });
+          if (stat) expect(Number.isNaN(stat.health), `${m.name} ${type} L${level}`).toBe(false);
+        }
+      }
+    }
+  });
+});
+
+describe('renderActions', () => {
+  it('computes move and attack from the stat line', () => {
+    const archer = data.monsters['algox-archer'];
+    const stat = resolveStat(archer, 'normal', 1, { C: 4 })!;
+    const card = data.decks.archer.find((c) => c.name === 'Shoot Foot')!;
+    const out = renderActions(card.actions, stat, data.labels);
+    expect(out.map((a) => a.text)).toEqual(['Move 2', 'Attack 2']);
+    expect(out[1].children.map((a) => a.text)).toEqual(['Range 5', 'Immobilize']);
+  });
+
+  it('resolves custom labels', () => {
+    expect(resolveLabel('%data.custom.fh.archer.1%', data.labels)).toBe(
+      'Create one 3 damage trap in an adjacent empty hex closest to an enemy.',
+    );
+  });
+
+  it('renders every ability card without leftover placeholders', () => {
+    const walk = (nodes: ReturnType<typeof renderActions>): string[] =>
+      nodes.flatMap((n) => [n.text, ...walk(n.children)]);
+    for (const [deckName, cards] of Object.entries(data.decks)) {
+      for (const card of cards) {
+        const texts = walk(renderActions(card.actions, undefined, data.labels));
+        for (const t of texts) expect(t, `${deckName}/${card.name}`).not.toMatch(/%|undefined/);
+      }
+    }
+  });
+});
+
+describe('game reducer', () => {
+  const setup = () => {
+    const rng = seeded(42);
+    const reduce = createReducer(data, rng);
+    return { reduce, state: initialState(rng) };
+  };
+
+  it('starts scenario 1 with the right spawns for 2 players', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'setPlayerCount', count: 2 });
+    s = reduce(s, { type: 'startScenario', id: '1' });
+    const summary = Object.fromEntries(s.groups.map((g) => [g.monster, g.standees.map((st) => st.type)]));
+    expect(summary).toEqual({
+      'algox-archer': ['normal'],
+      'algox-guard': ['normal'],
+      'algox-priest': ['normal'],
+      'city-guard': ['normal'],
+    });
+  });
+
+  it('uses elites for the 4-player spawns', () => {
+    const { reduce, state } = setup();
+    const s = reduce(state, { type: 'startScenario', id: '1' });
+    expect(s.groups.find((g) => g.monster === 'algox-priest')!.standees[0].type).toBe('elite');
+    expect(s.groups.find((g) => g.monster === 'algox-archer')!.standees).toHaveLength(2);
+  });
+
+  it('spawns monsters when a section is revealed, only once', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '1' });
+    const before = s.groups.reduce((n, g) => n + g.standees.length, 0);
+    s = reduce(s, { type: 'reveal', key: 'section-5.3' });
+    const after = s.groups.reduce((n, g) => n + g.standees.length, 0);
+    expect(after).toBeGreaterThan(before);
+    expect(reduce(s, { type: 'reveal', key: 'section-5.3' })).toBe(s);
+  });
+
+  it('draws, then reshuffles the ability deck after a shuffle card', () => {
+    const { reduce, state } = setup();
+    let s: GameState = reduce(state, { type: 'addStandee', monster: 'algox-archer', standeeType: 'normal' });
+    const deck = data.decks.archer;
+    for (let round = 0; round < 20; round++) {
+      s = reduce(s, { type: 'drawAbilities' });
+      const g = s.groups[0];
+      expect(g.current).toBeDefined();
+      const drewShuffle = deck[g.current!].shuffle;
+      s = reduce(s, { type: 'endRound' });
+      const after = s.groups[0];
+      if (drewShuffle) expect(after.drawPile).toHaveLength(deck.length);
+      expect(after.drawPile.length + after.discard.length).toBe(deck.length);
+    }
+  });
+
+  it('wanes elements at end of round', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'cycleElement', element: 'fire' });
+    expect(s.elements.fire).toBe('strong');
+    s = reduce(s, { type: 'endRound' });
+    expect(s.elements.fire).toBe('waning');
+    s = reduce(s, { type: 'endRound' });
+    expect(s.elements.fire).toBe('inert');
+  });
+
+  it('removes bless/curse once drawn and keeps the base deck intact', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'addModifier', card: 'curse' });
+    for (let i = 0; i < 25; i++) s = reduce(s, { type: 'drawModifier', count: 1 });
+    const all = [...s.modifiers.drawPile, ...s.modifiers.discard];
+    expect(all).not.toContain('curse');
+    expect(all.sort()).toEqual([...BASE_MODIFIERS].sort());
+  });
+
+  it('orders turns by initiative, characters first on ties', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'addStandee', monster: 'algox-archer', standeeType: 'normal' });
+    s = reduce(s, { type: 'drawAbilities' });
+    const init = data.decks.archer[s.groups[0].current!].initiative;
+    s = reduce(s, { type: 'addCharacter', name: 'Tie', maxHp: 10 });
+    s = reduce(s, { type: 'addCharacter', name: 'Late', maxHp: 10 });
+    const [tie, late] = s.characters;
+    s = reduce(s, { type: 'updateCharacter', id: tie.id, patch: { initiative: init } });
+    s = reduce(s, { type: 'updateCharacter', id: late.id, patch: { initiative: 99 } });
+    expect(turnOrder(s, data).map((t) => t.name)).toEqual(['Tie', 'Algox Archer', 'Late']);
+  });
+
+  it('keeps damage taken when the scenario level changes', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'addStandee', monster: 'algox-archer', standeeType: 'normal' });
+    s = reduce(s, { type: 'changeStandeeHp', monster: 'algox-archer', number: 1, delta: -2 }); // 5 -> 3
+    s = reduce(s, { type: 'setLevel', level: 2 }); // max 7
+    expect(s.groups[0].standees[0].hp).toBe(5);
+  });
+});
+
+describe('expressions', () => {
+  it.each([
+    ['R == 3', { R: 3 }, 1],
+    ['R > 1 && R % 4 == 1', { R: 5 }, 1],
+    ['R > 1 && R % 4 == 1', { R: 1 }, 0],
+    ['R == 2 || R == 4', { R: 4 }, 1],
+    ['true', {}, 1],
+    ['Hx2', { H: 7 }, 14],
+    ['[Math.ceil(HxC/2)]', { H: 5, C: 3 }, 8],
+  ])('%s', (expr, vars, expected) => {
+    expect(evaluate(expr, vars)).toBe(expected);
+  });
+
+  it('rejects unknown variables', () => {
+    expect(() => evaluate('window', {})).toThrow();
+  });
+
+  it('parses every rule round expression in the data', () => {
+    const all = data.scenarios.flatMap((s) => [...s.rules, ...s.reveals.flatMap((r) => r.rules)]);
+    for (const rule of all) {
+      if (rule.round !== undefined) expect(() => evaluate(rule.round!, { R: 1, C: 4 }), rule.id).not.toThrow();
+    }
+  });
+});
+
+describe('scenario rules', () => {
+  const setup = () => {
+    const rng = seeded(7);
+    const reduce = createReducer(data, rng);
+    return { reduce, state: initialState(rng) };
+  };
+
+  it('applies passive stat effects and deck overrides (scenario 1 City Guards)', () => {
+    const { reduce, state } = setup();
+    const s = reduce(state, { type: 'startScenario', id: '1' });
+    const guards = s.groups.find((g) => g.monster === 'city-guard')!;
+    expect(guards.deck).toBe('city-guard-scenario-1');
+    expect(guards.ally).toBe(true);
+    const stat = effectiveStat(data, s, 'city-guard', 'normal')!;
+    // Innate Shield 1 + rule Shield 1 = Shield 2 at level 1, plus Retaliate 2.
+    expect(stat.actions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'shield', value: 2 }), expect.objectContaining({ type: 'retaliate', value: 2 })]),
+    );
+    expect(resolveLabel(stat.notes[0], data.labels)).toContain('City Guards');
+    expect(s.pendingRules).toEqual([]);
+  });
+
+  it('prompts a start-of-round-1 spawn and spawns it when applied (scenario 19)', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'setPlayerCount', count: 4 });
+    s = reduce(s, { type: 'startScenario', id: '19' });
+    expect(s.pendingRules.map((p) => p.id)).toContain('scenario:19:1');
+    const before = s.groups.find((g) => g.monster === 'flame-demon')?.standees.length ?? 0;
+    s = reduce(s, { type: 'applyRule', id: 'scenario:19:1' });
+    const demons = s.groups.find((g) => g.monster === 'flame-demon')!.standees;
+    expect(demons.length).toBe(before + 1);
+    expect(demons.some((d) => d.type === 'elite' && d.marker === 'a')).toBe(true);
+    expect(s.pendingRules.map((p) => p.id)).not.toContain('scenario:19:1');
+  });
+
+  it('triggers kill-count rules at the next round start, once (solo scenario 25)', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: 'solo-25' });
+    const pattern = /^(robotic-boltshooter|lightning-eel|lurker-wavethrower|flaming-bladespinner|lurker-soldier)$/;
+    const group = s.groups.find((g) => g.standees.length > 0 && pattern.test(g.monster))!;
+    const victim = group.standees[0];
+    s = reduce(s, { type: 'changeStandeeHp', monster: group.monster, number: victim.number, delta: -999 });
+    expect(s.kills[group.monster]).toBe(1);
+    expect(s.pendingRules.map((p) => p.id)).not.toContain('scenario:solo-25:0'); // waits for the round boundary
+    s = reduce(s, { type: 'drawAbilities' });
+    s = reduce(s, { type: 'endRound' });
+    expect(s.pendingRules.map((p) => p.id)).toContain('scenario:solo-25:0');
+    s = reduce(s, { type: 'dismissRule', id: 'scenario:solo-25:0' });
+    s = reduce(s, { type: 'drawAbilities' });
+    s = reduce(s, { type: 'endRound' });
+    expect(s.pendingRules.map((p) => p.id)).not.toContain('scenario:solo-25:0');
+  });
+
+  it('describes every rule without leftover placeholders', () => {
+    const { reduce, state } = setup();
+    for (const sc of data.scenarios) {
+      const s = reduce(state, { type: 'startScenario', id: sc.id });
+      for (const rule of [...sc.rules, ...sc.reveals.flatMap((r) => r.rules)]) {
+        const d = describeRule(rule, data, s);
+        for (const line of [...d.lines, ...d.automatic]) expect(line, rule.id).not.toMatch(/%|undefined|\[object/);
+      }
+    }
+  });
+
+  it('starts every scenario without throwing', () => {
+    const { reduce, state } = setup();
+    for (const sc of data.scenarios) {
+      let s = reduce(state, { type: 'startScenario', id: sc.id });
+      for (const p of s.pendingRules) s = reduce(s, { type: 'applyRule', id: p.id });
+      for (const r of sc.reveals) s = reduce(s, { type: 'reveal', key: r.key });
+      s = reduce(s, { type: 'drawAbilities' });
+      s = reduce(s, { type: 'endRound' });
+      expect(s.round, sc.index).toBe(2);
+    }
+  });
+});
