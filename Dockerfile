@@ -21,10 +21,26 @@ RUN if [ "$REFRESH_DATA" = "true" ] || [ ! -f src/data/fh.generated.json ] || [ 
 
 RUN npm test && npm run build
 
-# ---- runtime: static files served by unprivileged nginx on port 8080
-FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
+# ---- production dependencies only (the server needs just `ws`)
+FROM docker.io/library/node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
 
+# ---- runtime: Node serves the built site plus the sync API, data in SQLite on /data
+FROM docker.io/library/node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production PORT=8080 DATA_DIR=/data STATIC_DIR=/app/dist
+
+COPY package.json ./
+COPY --from=deps /app/node_modules ./node_modules
+COPY server ./server
+COPY src/sync/protocol.ts ./src/sync/protocol.ts
+COPY --from=build /app/dist ./dist
+RUN rm -f server/*.test.ts && mkdir -p /data && chown node:node /data
+
+USER node
+VOLUME /data
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -q --spider http://127.0.0.1:8080/healthz || exit 1
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q --spider http://127.0.0.1:${PORT}/healthz || exit 1
+CMD ["node", "server/index.ts"]

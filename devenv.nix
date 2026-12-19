@@ -23,18 +23,21 @@
     '';
     docker-run.exec = ''
       if command -v docker >/dev/null; then engine=docker; else engine=podman; fi
-      $engine run --rm -p 8080:8080 frosthaven-companion
+      # party data lives in the named volume, so it survives new images
+      $engine run --rm -p 8080:8080 -v frosthaven-data:/data frosthaven-companion
     '';
   };
 
-  # `devenv up`: dev server reachable from other devices (e.g. an iPad on the same Wi-Fi).
+  # `devenv up`: dev server reachable from other devices (e.g. an iPad on the same Wi-Fi),
+  # plus the sync server (port 8787, data in .data/) that the dev server forwards /api to.
   processes.dev.exec = "npm run dev -- --host";
+  processes.server.exec = "npm run dev:server";
 
   enterShell = ''
     if [ ! -f src/data/fh.generated.json ] || [ ! -d public/images ]; then
       echo "Game data missing: run 'import-data' first."
     fi
-    echo "Frosthaven Companion: devenv up (dev server) · check (lint, test, build) · import-data · docker-build / docker-run"
+    echo "Frosthaven Companion: devenv up (dev + sync server) · check (lint, test, build) · import-data · docker-build / docker-run"
   '';
 
   # `devenv test`

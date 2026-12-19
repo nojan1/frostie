@@ -1,6 +1,6 @@
 # Frosthaven Companion
 
-A web app for running the monster side of Frosthaven at the table. It's designed for an **iPad in landscape**: a fixed top bar, the turn order on the left and a side panel on the right, each scrolling on its own. On narrow screens or in portrait it falls back to one column. The game state is saved in the browser, and you can undo the last 50 actions.
+A web app for running the monster side of Frosthaven at the table. It's designed for an **iPad in landscape**: a fixed top bar, the turn order on the left and a side panel on the right, each scrolling on its own. On narrow screens or in portrait it falls back to one column. The game state is saved in the browser, or shared live between all your devices (see below), and you can undo your last 50 actions.
 
 ## What it does
 
@@ -19,17 +19,31 @@ A web app for running the monster side of Frosthaven at the table. It's designed
   - **Manual unlocks:** scenarios unlocked by events, buildings or puzzles have an **Unlock** button, labelled with the section that unlocks them.
   - **Spoilers:** names of locked scenarios are hidden unless you turn spoilers on.
 
+## Sharing between devices
+
+The game and campaign live on one device until you tap **Share** (top right) and **Create shared party**. That uploads both to the server and gives you a secret link plus a QR code. Every device that opens the link joins the party:
+
+- **Live:** changes show up on every other device within about a second. Two people tapping at the same time is fine: each change is replayed on top of the other, so neither is lost.
+- **Offline:** if the connection drops, the badge turns orange and you can keep playing. Changes are saved on the device (also across reloads) and sent when the connection returns.
+- **Rejoining:** a device remembers its party, so opening the app's normal address goes straight back to it.
+- **Undo** steps back through *your* changes on this device. It's cleared when someone else changes the game, so it never undoes their work.
+- **Leave party on this device** (in the Share dialog) keeps a local copy and stops syncing. Other devices aren't affected.
+
+There are no accounts: the link *is* the key, so anyone who has it can view and edit. Party ids are 128-bit random values, so they can't be guessed.
+
+How it works: the Node server (`server/`) keeps one JSON document per party for the game and one for the campaign in SQLite, each with a version number. Every write says which version it's based on. The server accepts it if that's still the latest version and sends it to everyone else; if it isn't, the server sends back the newer version, the device replays its pending changes on top, and tries again (`src/sync/client.ts`).
+
 ## Development environment
 
 With [devenv](https://devenv.sh) (Nix) you get Node 24, npm and git, with dependencies installed when you enter the shell. If you use direnv, `.envrc` loads the shell automatically.
 
 ```sh
 devenv shell        # or: direnv allow
-devenv up           # dev server on your network (open it on the iPad)
+devenv up           # dev server on your network (open it on the iPad) + sync server
 check               # lint + tests + build
 import-data         # refresh game data and images
 docker-build        # build the container image (docker or podman)
-docker-run          # serve it on http://localhost:8080
+docker-run          # serve it on http://localhost:8080 (data in the frosthaven-data volume)
 devenv test         # what CI would run
 ```
 
@@ -38,21 +52,27 @@ Without devenv, you need Node ≥ 22.12 and git:
 ```sh
 npm install
 npm run dev          # http://localhost:5173 (use --host to open it on an iPad on the same network)
-npm test             # game logic tests: every monster, card, scenario and rule is checked
-npm run build        # static site in dist/, can be hosted anywhere
+npm run dev:server   # sync server on :8787 (data in .data/); the dev server forwards /api to it
+npm test             # game logic and sync tests: every monster, card, scenario and rule is checked
+npm run build        # built site in dist/
+npm start            # production server: dist/ + sync API on :8080 (PORT, DATA_DIR, STATIC_DIR)
 ```
 
 ## Deployment
 
-The `Dockerfile` builds a small static image (about 60 MB): Node builds and tests the app, then unprivileged nginx serves it on port **8080**. The nginx setup sends index.html to every route, caches hashed assets for good, compresses with gzip, and has a `/healthz` endpoint.
+The `Dockerfile` builds an image of about 190 MB: Node builds and tests the app, then a slim Node runtime (running as the unprivileged `node` user) serves the site and the sync API on port **8080**. The server sends index.html to every route, caches hashed assets for good, compresses with gzip, and has a `/healthz` endpoint.
+
+Party data is stored in SQLite at `/data/frosthaven.sqlite`. **Mount a volume on `/data`**, or the data is lost when the container is replaced:
 
 ```sh
 docker build -t frosthaven-companion .                          # uses the data already in the repo
 docker build --build-arg REFRESH_DATA=true -t frosthaven-companion .   # downloads the latest data first
-docker run -p 8080:8080 frosthaven-companion
+docker run -d -p 8080:8080 -v frosthaven-data:/data --restart unless-stopped frosthaven-companion
 ```
 
 With podman, add `--format docker` to keep the HEALTHCHECK (the `docker-build` script does this).
+
+If you put it behind a reverse proxy (for HTTPS, which iPads need for the copy-link button), make sure the proxy forwards WebSocket upgrades on `/api/parties/<id>/ws`. Backups are a copy of `/data` (or `sqlite3 frosthaven.sqlite .backup`).
 
 ## Game data and images
 
@@ -71,7 +91,10 @@ src/game/actions.ts         ability card actions -> text + icons; label placehol
 src/game/rules.ts           when special rules trigger, how they are described
 src/game/state.ts           game state reducer: decks, rounds, elements, spawns, applying rules
 src/game/campaign.ts        campaign status (unlocked / blocked / requirements) and flowchart layout
+src/sync/client.ts          live sync: pending changes, rebasing on conflicts, reconnecting
+src/sync/setup.ts           local mode vs party mode, create / leave a party
 src/components/             React UI
+server/                     Node server: static files, party API, WebSocket sync, SQLite store
 ```
 
 ## Not supported yet
@@ -79,7 +102,7 @@ src/components/             React UI
 - Objectives (doors, pylons, escort targets) as figures. Rules that depend on them show up as text instead of triggering automatically.
 - Rule conditions that need map positions, such as "standees at marker B" or HP thresholds. These are shown at round boundaries for you to check yourself.
 - Campaign tracking only covers scenarios. Outpost phase, calendar, events, prosperity and achievements aren't tracked; buildings and stickers are simple checkboxes.
-- Character ability cards, character modifier decks, summons, loot deck, syncing between devices.
+- Character ability cards, character modifier decks, summons, loot deck.
 
 ## License
 

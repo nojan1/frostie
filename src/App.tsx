@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import './App.css';
 import { CampaignView } from './components/CampaignView';
 import { CharacterCard } from './components/CharacterCard';
@@ -6,74 +6,53 @@ import { ModifierDeckPanel } from './components/ModifierDeckPanel';
 import { MonsterGroupCard } from './components/MonsterGroupCard';
 import { RulesPanel } from './components/RulesPanel';
 import { RoomsPanel, SetupDialog } from './components/SetupPanel';
+import { ShareDialog, SyncBadge } from './components/ShareDialog';
 import { iconFor } from './game/actions';
-import { emptyCampaign, type CampaignState } from './game/campaign';
+import type { CampaignState } from './game/campaign';
 import { data, scenarioLabel } from './game/data';
-import { createReducer, ELEMENTS, initialState, turnOrder, type GameAction, type GameState } from './game/state';
+import { createReducer, ELEMENTS, turnOrder, type GameAction, type GameState } from './game/state';
+import type { AppDocs } from './sync/setup';
 
-const STORAGE_KEY = 'fh-companion-state-v3';
-const CAMPAIGN_KEY = 'fh-companion-campaign-v1';
 const UNDO_LIMIT = 50;
-const rng = Math.random;
-const gameReducer = createReducer(data, rng);
+const gameReducer = createReducer(data, Math.random);
 
-interface History {
-  present: GameState;
-  past: GameState[];
-}
+export default function App({ docs }: { docs: AppDocs }) {
+  const state = useSyncExternalStore(docs.game.subscribe, docs.game.getView);
+  const campaign = useSyncExternalStore(docs.campaign.subscribe, docs.campaign.getView);
 
-function historyReducer(h: History, action: GameAction | { type: 'undo' }): History {
-  if (action.type === 'undo') {
-    const [prev, ...rest] = h.past;
-    return prev ? { present: prev, past: rest } : h;
-  }
-  const next = gameReducer(h.present, action);
-  return next === h.present ? h : { present: next, past: [h.present, ...h.past].slice(0, UNDO_LIMIT) };
-}
-
-function loadState(): History {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as GameState;
-      // Drop groups for monsters that no longer exist after a data update.
-      const present = {
-        ...initialState(rng),
-        ...parsed,
-        groups: parsed.groups.filter((g) => data.monsters[g.monster]),
-      };
-      return { present, past: [] };
+  // Undo is per device: it steps back through this device's own changes and is
+  // cleared when another device changes the game, so it never overwrites their work.
+  const undoStack = useRef<GameState[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  useEffect(
+    () =>
+      docs.game.subscribe((remote) => {
+        if (remote && undoStack.current.length) {
+          undoStack.current = [];
+          setCanUndo(false);
+        }
+      }),
+    [docs],
+  );
+  const dispatch = (action: GameAction) => {
+    const prev = docs.game.view;
+    if (docs.game.apply((s) => gameReducer(s, action))) {
+      undoStack.current = [prev, ...undoStack.current].slice(0, UNDO_LIMIT);
+      setCanUndo(true);
     }
-  } catch {
-    /* corrupt or old save: start fresh */
-  }
-  return { present: initialState(rng), past: [] };
-}
+  };
+  const undo = () => {
+    const [prev, ...rest] = undoStack.current;
+    if (!prev) return;
+    undoStack.current = rest;
+    setCanUndo(rest.length > 0);
+    docs.game.apply(() => prev);
+  };
+  const updateCampaign = (fn: (c: CampaignState) => CampaignState) => docs.campaign.apply(fn);
 
-function loadCampaign(): CampaignState {
-  try {
-    const saved = localStorage.getItem(CAMPAIGN_KEY);
-    if (saved) return { ...emptyCampaign(), ...(JSON.parse(saved) as Partial<CampaignState>) };
-  } catch {
-    /* start fresh */
-  }
-  return emptyCampaign();
-}
-
-export default function App() {
-  const [history, dispatchHistory] = useReducer(historyReducer, undefined, loadState);
-  const state = history.present;
-  const dispatch = (a: GameAction) => dispatchHistory(a);
-  const [showSetup, setShowSetup] = useState(() => !state.scenario && state.groups.length === 0);
+  const [showSetup, setShowSetup] = useState(() => !state.scenario && state.groups.length === 0 && !docs.partyId);
+  const [showShare, setShowShare] = useState(false);
   const [view, setView] = useState<'play' | 'campaign'>('play');
-  const [campaign, setCampaign] = useState(loadCampaign);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state]);
-  useEffect(() => {
-    localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign));
-  }, [campaign]);
 
   const playScenario = (id: string) => {
     if (state.scenario && state.scenario !== id && !confirm('Start this scenario? The current game will be reset.'))
@@ -146,10 +125,12 @@ export default function App() {
             <div className="spacer" />
             <button
               className="ghost"
-              disabled={history.past.length === 0}
-              onClick={() => dispatchHistory({ type: 'undo' })}
+              disabled={!canUndo}
+              onClick={undo}
+              title="Undo your last change"
+              aria-label="Undo"
             >
-              ↶ Undo
+              ↶
             </button>
             <button className="ghost" onClick={() => setShowSetup(true)}>
               Setup
@@ -175,10 +156,12 @@ export default function App() {
             )}
           </>
         )}
+        {view === 'campaign' && <div className="spacer" />}
+        <SyncBadge docs={docs} onClick={() => setShowShare(true)} />
       </header>
 
       {view === 'campaign' ? (
-        <CampaignView campaign={campaign} update={setCampaign} onPlay={playScenario} />
+        <CampaignView campaign={campaign} update={updateCampaign} onPlay={playScenario} />
       ) : (
         <main>
           <div className="turns">
@@ -218,6 +201,7 @@ export default function App() {
       {showSetup && view === 'play' && (
         <SetupDialog state={state} dispatch={dispatch} onClose={() => setShowSetup(false)} />
       )}
+      {showShare && <ShareDialog docs={docs} onClose={() => setShowShare(false)} />}
     </div>
   );
 }

@@ -9,16 +9,21 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "import-data": "node scripts/import-data.mjs"
+    "import-data": "node scripts/import-data.mjs",
+    "start": "node server/index.ts",
+    "dev:server": "PORT=8787 STATIC_DIR= node --watch server/index.ts"
   },
   "dependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "uqr": "^0.1.3",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "typescript": "~7.0.2",

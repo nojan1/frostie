@@ -30,3 +30,6 @@ dist-ssr
 .devenv*
 devenv.local.nix
 .direnv
+
+# server data (SQLite)
+.data
