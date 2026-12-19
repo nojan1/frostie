@@ -70,6 +70,16 @@ docker build --build-arg REFRESH_DATA=true -t frosthaven-companion .   # downloa
 docker run -d -p 8080:8080 -v frosthaven-data:/data --restart unless-stopped frosthaven-companion
 ```
 
+### Published images
+
+Publishing a GitHub release (tag `v1.2.3`) runs `.github/workflows/release.yml`, which builds the image for amd64 and arm64 and pushes it to the GitHub Container Registry as `ghcr.io/nojan1/frostie` with the tags `1.2.3`, `1.2`, `1` and `latest` (pre-releases don't move `latest`; `1` is skipped for 0.x). You can also run it by hand from the Actions tab.
+
+```sh
+docker run -d -p 8080:8080 -v frosthaven-data:/data --restart unless-stopped ghcr.io/nojan1/frostie:latest
+```
+
+The package is private if the repository is; pull it with `docker login ghcr.io` (a personal access token with `read:packages`), or make it public under the package's settings on GitHub.
+
 With podman, add `--format docker` to keep the HEALTHCHECK (the `docker-build` script does this).
 
 If you put it behind a reverse proxy (for HTTPS, which iPads need for the copy-link button), make sure the proxy forwards WebSocket upgrades on `/api/parties/<id>/ws`. Backups are a copy of `/data` (or `sqlite3 frosthaven.sqlite .backup`).

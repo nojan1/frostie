@@ -1,7 +1,11 @@
 # syntax=docker/dockerfile:1
 
+# The build and deps stages run on the build machine's own platform: their output
+# (static files and pure-JS modules) is the same for every target architecture,
+# so multi-arch builds only emulate the small runtime stage.
+
 # ---- build: install, (optionally) import game data, test, build the static site
-FROM docker.io/library/node:24-alpine AS build
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine AS build
 WORKDIR /app
 
 # git is only needed when the game data has to be downloaded.
@@ -22,7 +26,7 @@ RUN if [ "$REFRESH_DATA" = "true" ] || [ ! -f src/data/fh.generated.json ] || [ 
 RUN npm test && npm run build
 
 # ---- production dependencies only (the server needs just `ws`)
-FROM docker.io/library/node:24-alpine AS deps
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
