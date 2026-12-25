@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { data as loaded } from './data';
-import { renderActions, resolveLabel } from './actions';
+import { mergeActions, renderActions, resolveLabel, type RenderedAction } from './actions';
 import { evaluate } from './expression';
 import { describeRule } from './rules';
 import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnOrder, type GameState } from './state';
@@ -292,5 +292,21 @@ describe('scenario rules', () => {
       s = reduce(s, { type: 'endRound' });
       expect(s.round, sc.index).toBe(2);
     }
+  });
+});
+
+describe('mergeActions', () => {
+  const act = (text: string, children: RenderedAction[] = []): RenderedAction => ({ text, small: false, children });
+  it('pairs differing values word by word', () => {
+    const [m] = mergeActions([act('Attack 3', [act('Range 2')])], [act('Attack 4', [act('Range 2')])]);
+    expect(m.parts).toEqual([{ text: 'Attack 3 / ' }, { text: '4', elite: true }]);
+    expect(m.children[0].parts).toEqual([{ text: 'Range 2' }]);
+  });
+  it('falls back to the full elite text when the wording differs', () => {
+    const [m] = mergeActions([act('Move 2')], [act('Move 2 Jump')]);
+    expect(m.parts).toEqual([{ text: 'Move 2' }, { text: ' / ' }, { text: 'Move 2 Jump', elite: true }]);
+  });
+  it('shows one value when there is no elite', () => {
+    expect(mergeActions([act('Heal 3')])[0].parts).toEqual([{ text: 'Heal 3' }]);
   });
 });

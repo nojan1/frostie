@@ -19,6 +19,12 @@ const SPARSE = [
   `/${IMAGES}/fh/condition/`,
   `/${IMAGES}/fh/element/`,
   `/${IMAGES}/action/*.svg`,
+  `/${IMAGES}/shuffle.svg`,
+  `/${IMAGES}/fh/attackmodifier/icons/`,
+  `/${IMAGES}/fh/monster/abilities/`,
+  // Frosthaven-style card fonts (both SIL Open Font License)
+  '/src/fonts/germaniaone.woff2',
+  '/src/fonts/markazi.woff2',
 ];
 
 const root = resolve(import.meta.dirname, '..');
@@ -73,6 +79,16 @@ copyDir(join(img, 'fh', 'element'), join(publicImages, 'elements'), (f) =>
   /^(fire|ice|air|earth|light|dark|wild|consume)\.svg$/.test(f),
 );
 copyDir(join(img, 'action'), join(publicImages, 'actions'), (f) => f.endsWith('.svg'));
+copyFileSync(join(img, 'shuffle.svg'), join(publicImages, 'shuffle.svg'));
+// Monster attack modifier medallions (the monster deck only uses these).
+copyDir(join(img, 'fh', 'attackmodifier', 'icons'), join(publicImages, 'modifiers'), (f) =>
+  /^(plus0|plus1|plus2|minus1|minus2|null|double|bless|curse)\.(webp|png)$/.test(f),
+);
+// Monster ability card frames: front (top), front-repeat (extends the card downwards), back.
+copyDir(join(img, 'fh', 'monster', 'abilities'), join(publicImages, 'cards'), (f) => /\.(webp|png)$/.test(f));
+const publicFonts = join(root, 'public', 'fonts');
+rmSync(publicFonts, { recursive: true, force: true });
+copyDir(join(checkout, 'src', 'fonts'), publicFonts, (f) => /^(germaniaone|markazi)\.woff2$/.test(f));
 
 // The standee art a monster uses: its own, the standee it shares, or the base monster of a scenario variant.
 function thumbnailFor(m) {
@@ -83,8 +99,12 @@ function thumbnailFor(m) {
     m.name.replace(/-(scenario|section)-.*$|-solo$/, ''),
     m.name.replace(/-[^-]+-solo$/, ''),
   ];
-  const hit = candidates.find((c) => c && thumbnails.has(`fh-${c}.png`));
-  return hit ? `fh-${hit}.png` : undefined;
+  // GHS ships webp (png before late 2026).
+  for (const ext of ['webp', 'png']) {
+    const hit = candidates.find((c) => c && thumbnails.has(`fh-${c}.${ext}`));
+    if (hit) return `fh-${hit}.${ext}`;
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------- monsters

@@ -19,7 +19,6 @@
 .icon { height: 1.15em; width: auto; vertical-align: -0.2em; margin-right: 0.25em; }
 .icon.mono { filter: invert(1); }
 .tag { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 4px; background: var(--panel-2); color: var(--muted); }
-.tag.shuffle { color: var(--accent); margin-left: 0.35rem; }
 .tag.ally { color: #08131d; background: var(--hp); }
 .tag.boss { color: #08131d; background: var(--boss); }
 
@@ -76,24 +75,23 @@ aside .card h2 { font-size: 0.95rem; margin-bottom: 0.3rem; }
 /* ---------------------------------------------------------------- monster card */
 .card.monster {
   display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
-  grid-template-areas: 'id stats' 'id standees';
+  grid-template-columns: 136px minmax(0, 1fr) 232px;
+  grid-template-areas: 'id stats card' 'id standees card';
   gap: 0.5rem 0.75rem;
   position: relative;
 }
-.card.monster.off-board { opacity: 0.65; grid-template-areas: 'id stats' 'id standees'; }
+.card.monster.off-board { opacity: 0.65; }
 .card.monster.ally { border-color: var(--hp); }
 .monster-id { grid-area: id; display: flex; flex-direction: column; gap: 0.3rem; }
-.monster-id .remove { position: absolute; top: 0.3rem; right: 0.3rem; }
+.monster-id .remove { position: absolute; bottom: 0.3rem; left: 0.3rem; }
 .portrait-wrap { position: relative; width: 88px; height: 88px; }
 .portrait { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; background: var(--panel-2); border: 2px solid var(--border); }
 .portrait-wrap .initiative { position: absolute; right: -10px; bottom: -4px; background: var(--panel); }
 .monster-title h2 { font-size: 1rem; line-height: 1.2; }
 .monster-title .tags { display: flex; gap: 0.25rem; margin-top: 0.2rem; }
-.card-name { margin: 0.3rem 0 0; font-style: italic; font-size: 0.9rem; }
 .monster-title p { margin: 0.15rem 0 0; }
 
-.stat-columns { grid-area: stats; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; padding-right: 1.8rem; }
+.stat-columns { grid-area: stats; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.5rem; align-content: start; }
 .stat { background: var(--panel-2); border-radius: 8px; padding: 0.4rem 0.55rem; border-top: 3px solid var(--muted); }
 .stat.elite { border-top-color: var(--elite); }
 .stat.boss { border-top-color: var(--boss); }
@@ -101,7 +99,6 @@ aside .card h2 { font-size: 0.95rem; margin-bottom: 0.3rem; }
 .stat-type { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; width: 3.2rem; }
 .stat.elite .stat-type { color: var(--elite); }
 .immune { font-size: 0.75rem; color: var(--muted); margin: 0.25rem 0 0; }
-.ability { margin-top: 0.4rem; padding-top: 0.35rem; border-top: 1px dashed var(--border); font-size: 1.05rem; }
 .rule-notes { grid-column: 1 / -1; font-size: 0.85rem; background: #2a2414; border: 1px solid #5a4a1c; border-radius: 8px; padding: 0.3rem 0.6rem; }
 .rule-notes p { margin: 0.2rem 0; }
 
@@ -165,15 +162,8 @@ summary.chip::-webkit-details-marker { display: none; }
 .rule .auto { margin: 0.3rem 0; padding-left: 1.1rem; color: var(--elite); font-size: 0.9rem; }
 .rule button { min-height: 40px; }
 
-.modifiers .drawn { display: flex; gap: 0.5rem; margin: 0.4rem 0; min-height: 3.4rem; align-items: center; }
-.modifier { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 10px; font-weight: 800; font-size: 1.3rem; background: var(--panel-2); border: 2px solid var(--border); }
-.mod-p1, .mod-p2 { border-color: var(--hp); }
-.mod-m1, .mod-m2 { border-color: var(--boss); }
-.mod-x2, .mod-bless { border-color: var(--elite); color: var(--elite); }
-.mod-null, .mod-curse { border-color: #9b7fd1; color: #9b7fd1; }
-.mod-bless, .mod-curse, .mod-null { font-size: 0.75rem; }
 .modifiers button { min-height: 40px; }
-.counter { display: inline-flex; align-items: center; gap: 0.3rem; text-transform: capitalize; }
+.counter { display: inline-flex; align-items: center; gap: 0.35rem; }
 .small-print { font-size: 0.72rem; margin: 0.2rem 0; }
 
 /* ---------------------------------------------------------------- setup dialog */
@@ -192,10 +182,12 @@ summary.chip::-webkit-details-marker { display: none; }
   main { grid-template-columns: minmax(0, 1fr); }
   .turns, aside { overflow: visible; }
   aside { order: -1; border-left: 0; background: none; padding-bottom: 0; }
-  .card.monster { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'id' 'stats' 'standees'; }
+  .card.monster { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'id' 'stats' 'card' 'standees'; }
+  .ability-slot { width: min(100%, 300px); justify-self: center; }
+  .monster-id .remove { top: 0.3rem; right: 0.3rem; bottom: auto; left: auto; }
+  .monster-title { margin-left: 0.7rem; }
   .monster-id { flex-direction: row; align-items: center; }
   .portrait-wrap, .portrait { width: 64px; height: 64px; }
-  .stat-columns { padding-right: 0; }
 }
 
 /* ---------------------------------------------------------------- view switch & shared */
@@ -302,3 +294,70 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 .share-link input { width: 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; }
 .share .error { color: #ff7b72; }
 @media (max-width: 560px) { .share-body { flex-direction: column; align-items: center; } }
+
+/* ---------------------------------------------------------------- cards
+   Frosthaven card art from Gloomhaven Secretariat. Sizes are in em, and the
+   card's font size follows its width (container query units), like the GHS layout. */
+@font-face { font-family: 'germaniaone'; src: url('/fonts/germaniaone.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'markazi'; src: url('/fonts/markazi.woff2') format('woff2'); font-display: swap; }
+
+.ability-slot { grid-area: card; container-type: inline-size; }
+.ability-card {
+  position: relative; isolation: isolate; overflow: hidden;
+  font-size: 4cqw; min-height: 16em; border-radius: 0.6em;
+  color: #fff; text-align: center; box-shadow: 0 2px 8px #0008;
+}
+.ability-card.back {
+  display: flex; align-items: flex-end; justify-content: center; height: 16em;
+  background: url('/images/cards/monster-ability-back.webp') center top / 100% auto no-repeat #2a1210;
+}
+.ability-card .deck-name {
+  font-family: 'germaniaone', serif; font-size: 1.5em; margin-bottom: 0.85em;
+  max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 4px #000;
+}
+.ability-card.front { display: flex; flex-direction: column; padding: 2.4em 0.8em 2.2em 3.6em; }
+.ability-card.front::before,
+.ability-card.front::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-size: 100% auto; }
+.ability-card.front::before { background-image: url('/images/cards/monster-ability-front.webp'); background-position: 0 -0.6em; background-repeat: no-repeat; z-index: -1; }
+.ability-card.front::after { background-image: url('/images/cards/monster-ability-front-repeat.webp'); background-repeat: repeat-y; z-index: -2; }
+.ability-card .name {
+  position: absolute; top: 0.2em; left: 0; right: 0;
+  font-family: 'germaniaone', serif; font-size: 1.7em; line-height: 1.3; filter: drop-shadow(0 0 2px #000);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 0.6em;
+}
+.card-initiative {
+  position: absolute; top: 0.8em; left: 0.35em; width: 1.25em;
+  font-family: 'germaniaone', serif; font-size: 2.6em; line-height: 1.2; filter: drop-shadow(0 0 3px #000);
+}
+.card-actions { margin: auto 0; font-family: 'markazi', serif; font-size: 1.9em; line-height: 1.1; }
+.card-actions ul { list-style: none; margin: 0; padding: 0; }
+.card-actions li { margin: 0.12em 0; }
+.card-actions li.small { font-size: 0.85em; margin: 0; }
+.card-actions .line { display: inline-flex; align-items: center; gap: 0.2em; flex-wrap: wrap; justify-content: center; filter: drop-shadow(0 0 2px #000); }
+.card-actions .icon { width: 0.95em; height: 0.95em; }
+.card-actions .elite-value { color: var(--elite); }
+.card-actions .area { display: block; margin: 0.15em auto; }
+.card-id { position: absolute; left: 0.8em; bottom: 0.5em; font-size: 0.95em; opacity: 0.85; }
+.card-shuffle { position: absolute; right: 0.7em; bottom: 0.6em; width: 1.8em; filter: invert(1) drop-shadow(0 0 2px #000); }
+
+/* monster attack modifiers: Frosthaven medallion on a card */
+.modifiers .drawn { display: flex; gap: 0.45rem; margin: 0.4rem 0; min-height: 3.6rem; align-items: center; flex-wrap: wrap; }
+.modifier-card {
+  position: relative; width: 5.4rem; aspect-ratio: 3 / 2; border-radius: 0.5rem; flex: none;
+  display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #3d5468 0%, #1c2a38 60%, #121c26 100%);
+  border: 2px solid #8fa8bd; box-shadow: 0 2px 6px #0008, inset 0 0 0 3px #0f1720;
+}
+.modifier-card .medallion { height: 82%; width: auto; max-width: 92%; object-fit: contain; filter: drop-shadow(0 2px 3px #000a); }
+.modifier-card.bless .medallion, .modifier-card.curse .medallion { height: 70%; }
+.modifier-card .am-shuffle { position: absolute; right: 0.3rem; bottom: 0.25rem; width: 1rem; filter: invert(1); opacity: 0.9; }
+.modifier-card.back {
+  background:
+    repeating-linear-gradient(45deg, #ffffff10 0 2px, transparent 2px 10px),
+    repeating-linear-gradient(-45deg, #ffffff10 0 2px, transparent 2px 10px),
+    radial-gradient(circle, #2b3f52, #131d27);
+}
+.modifier-card.back .count { font-family: 'germaniaone', serif; font-size: 1.6rem; text-shadow: 0 0 4px #000; }
+.modifier-card.back.empty { opacity: 0.4; }
+.modifier-card.small { width: auto; height: auto; aspect-ratio: auto; background: none; border: 0; box-shadow: none; overflow: visible; }
+.modifier-card.small .medallion { height: 1.9rem; width: auto; max-width: none; }

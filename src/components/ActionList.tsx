@@ -17,7 +17,7 @@ export function ActionList({ actions }: { actions: RenderedAction[] }) {
 }
 
 /** Draws an area-of-effect pattern. Odd rows are offset half a hex, like the cards. */
-function AreaHexes({ hexes }: { hexes: [number, number, string][] }) {
+export function AreaHexes({ hexes }: { hexes: [number, number, string][] }) {
   const r = 9;
   const w = Math.sqrt(3) * r;
   const h = 1.5 * r;

@@ -3,6 +3,7 @@ import { data } from '../game/data';
 import { effectiveStat, type GameAction, type GameState, type MonsterGroup } from '../game/state';
 import { monsterTypes } from '../game/stats';
 import type { ResolvedStat } from '../game/types';
+import { AbilityCard } from './AbilityCard';
 import { ActionList } from './ActionList';
 import { ConditionPicker } from './ConditionPicker';
 
@@ -43,12 +44,6 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
             {monster.boss && <span className="tag boss">boss</span>}
             {monster.flying && <span className="tag">flying</span>}
           </div>
-          {card && (
-            <p className="card-name">
-              {card.name}
-              {card.shuffle && <span className="tag shuffle" title="Shuffle the deck at end of round">⟳</span>}
-            </p>
-          )}
           <p className="muted small">{group.drawPile.length} cards left</p>
         </div>
         <button
@@ -75,11 +70,6 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
             </div>
             <ActionList actions={renderActions(stat.actions, stat, data.labels)} />
             {stat.immunities.length > 0 && <p className="immune">Immune: {stat.immunities.join(', ')}</p>}
-            {card && (
-              <div className="ability">
-                <ActionList actions={renderActions(card.actions, stat, data.labels)} />
-              </div>
-            )}
           </div>
         ))}
         {notes.length > 0 && (
@@ -89,6 +79,10 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
             ))}
           </div>
         )}
+      </div>
+
+      <div className="ability-slot">
+        <AbilityCard card={card} stats={stats} deckName={monster.displayName} />
       </div>
 
       <div className="standee-area">

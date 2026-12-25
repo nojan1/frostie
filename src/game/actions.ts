@@ -197,3 +197,54 @@ function renderAction(action: Action, stat: ResolvedStat | undefined, labels: La
       return node(`${cap(action.type)} ${statValue(action, stat)}`.trim());
   }
 }
+
+/** A piece of action text. `elite` marks the elite value when it differs from the normal one. */
+export interface TextPart {
+  text: string;
+  elite?: boolean;
+}
+
+export interface MergedAction extends Omit<RenderedAction, 'text' | 'children'> {
+  parts: TextPart[];
+  children: MergedAction[];
+}
+
+/**
+ * Combines the same ability rendered for normal and elite stats into one list,
+ * the way the cards are read at the table: "Attack 3 / 4" with the elite value marked.
+ * Values are paired word by word; if the wording differs, the elite text is added in full.
+ */
+export function mergeActions(normal: RenderedAction[], elite?: RenderedAction[]): MergedAction[] {
+  return normal.map((n, i) => {
+    const e = elite?.length === normal.length ? elite[i] : undefined;
+    return {
+      icon: n.icon,
+      small: n.small,
+      area: n.area,
+      parts: e ? mergeText(n.text, e.text) : [{ text: n.text }],
+      children: mergeActions(n.children, e?.children),
+    };
+  });
+}
+
+function mergeText(normal: string, elite: string): TextPart[] {
+  if (normal === elite) return [{ text: normal }];
+  const a = normal.split(' ');
+  const b = elite.split(' ');
+  if (a.length !== b.length) return [{ text: normal }, { text: ' / ' }, { text: elite, elite: true }];
+  const parts: TextPart[] = [];
+  const push = (text: string, isElite = false) => {
+    const last = parts[parts.length - 1];
+    if (last && !last.elite && !isElite) last.text += text;
+    else parts.push(isElite ? { text, elite: true } : { text });
+  };
+  a.forEach((word, i) => {
+    if (i > 0) push(' ');
+    push(word);
+    if (b[i] !== word) {
+      push(' / ');
+      push(b[i], true);
+    }
+  });
+  return parts;
+}

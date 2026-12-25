@@ -11,7 +11,8 @@ A web app for running the monster side of Frosthaven at the table. It's designed
   - Death-triggered rules, such as "when all X are dead…" or "after N kills…", are checked automatically. A standee counts as killed when its HP reaches 0.
   - **Apply** handles everything that can be automated: spawning monsters (with their map marker), revealing sections, setting elements (including permanently strong ones), giving conditions, healing, damage, setting HP, and ending earlier rules.
   - Scenario stat changes are applied to monster stats automatically: extra shield or retaliate, HP formulas, and replacement ability decks. The rule text is shown on the monster card.
-- **Monster cards:** a portrait, normal, elite and boss stats, and the drawn ability card with move, attack and range already worked out, shown with the game's icons.
+- **Monster cards:** a portrait, normal, elite and boss stats, and the ability deck drawn like the printed Frosthaven cards: the skull back (with the monster's name) until you draw, then the card front with its initiative, card number and shuffle mark. Values are already worked out for this monster's stats, with the elite value in gold (`Attack 2 / 3`). Boss cards expand "Special 1/2" into that boss's actual abilities.
+- **Monster modifier deck:** the Frosthaven medallions for +0, ±1, ±2, 2×, Null, Bless and Curse, with the draw pile, the cards just drawn, and a shuffle mark on 2× and Null.
 - **Turn order, standees, elements and the monster modifier deck:** the same as before, now with condition and element icons.
 - **Campaign view** (switch in the top bar): every scenario with its status, worked out from the scenarios you've marked as done.
   - **Statuses:** available, done, locked, blocked by an alternative you chose, or needs a building or campaign sticker (tick these in the side panel).
@@ -89,7 +90,8 @@ If you put it behind a reverse proxy (for HTTPS, which iPads need for the copy-l
 `npm run import-data` sparse-clones [Gloomhaven Secretariat](https://github.com/Lurkars/gloomhavensecretariat) (Frosthaven data and images only) into `.cache/`. It writes:
 
 - `src/data/fh.generated.json`: monsters, ability decks, scenarios, sections and rules
-- `public/images/`: monster portraits plus condition, element and action icons (about 5 MB)
+- `public/images/`: monster portraits, condition, element and action icons, attack modifier medallions and the monster ability card frames (about 2 MB, webp)
+- `public/fonts/`: the Frosthaven card fonts Germania One and Markazi Text (SIL Open Font License)
 
 Run it again to pick up errata and fixes.
 
