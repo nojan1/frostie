@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
@@ -20,13 +21,19 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '
 
 interface CachedFile {
   body: Buffer;
+  etag: string;
   gzip?: Buffer;
   type: string;
 }
 
 /**
  * Serves the built app (dist/). Unknown paths fall back to index.html so links
- * like /p/<party> work. Files are read once and kept in memory (the app is ~6 MB).
+ * like /p/<party> work. Files are read once and kept in memory (the app is a few MB).
+ *
+ * Caching: Vite's hashed /assets/ files and images requested with a content hash
+ * (?v=…, see src/game/images.ts) never change, so browsers keep them for a year.
+ * Everything else must be revalidated (ETag), so a changed file is picked up on
+ * the next load instead of a stale copy being shown.
  */
 export function createStaticHandler(root: string) {
   const cache = new Map<string, CachedFile | null>();
@@ -40,6 +47,7 @@ export function createStaticHandler(root: string) {
         const ext = extname(path);
         file = {
           body,
+          etag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`,
           type: TYPES[ext] ?? 'application/octet-stream',
           gzip: COMPRESSIBLE.has(ext) && body.length > 1024 ? gzipSync(body) : undefined,
         };
@@ -62,8 +70,8 @@ export function createStaticHandler(root: string) {
     let file = await load(target);
     let cacheControl = 'no-cache';
     if (file) {
-      if (pathname.startsWith('/assets/')) cacheControl = 'public, max-age=31536000, immutable';
-      else if (pathname.startsWith('/images/')) cacheControl = 'public, max-age=604800';
+      const versioned = pathname.startsWith('/images/') && /[?&]v=/.test(req.url ?? '');
+      if (pathname.startsWith('/assets/') || versioned) cacheControl = 'public, max-age=31536000, immutable';
     } else if (extname(pathname) && pathname !== '/') {
       // A missing file with an extension is a real 404, not an app route.
       res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
@@ -76,12 +84,17 @@ export function createStaticHandler(root: string) {
       }
     }
 
+    if (req.headers['if-none-match'] === file.etag) {
+      res.writeHead(304, { etag: file.etag, 'cache-control': cacheControl, vary: 'accept-encoding' }).end();
+      return;
+    }
     const useGzip = !!file.gzip && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
     const body = useGzip ? file.gzip! : file.body;
     res.writeHead(200, {
       'content-type': file.type,
       'content-length': body.length,
       'cache-control': cacheControl,
+      etag: file.etag,
       vary: 'accept-encoding',
       ...(useGzip ? { 'content-encoding': 'gzip' } : {}),
     });

@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { imageVersions } from './image-versions.mjs';
 
 const REPO = 'https://github.com/Lurkars/gloomhavensecretariat.git';
 const IMAGES = 'src/assets/images';
@@ -278,6 +279,7 @@ const out = {
 mkdirSync(join(root, 'src', 'data'), { recursive: true });
 const target = join(root, 'src', 'data', 'fh.generated.json');
 writeFileSync(target, JSON.stringify(out));
+writeFileSync(join(root, 'src', 'data', 'images.generated.json'), JSON.stringify(imageVersions()) + '\n');
 const withThumb = Object.values(monsters).filter((m) => m.thumbnail).length;
 const ruleCount = scenarios.reduce((n, s) => n + s.rules.length + s.reveals.reduce((k, r) => k + r.rules.length, 0), 0);
 console.log(

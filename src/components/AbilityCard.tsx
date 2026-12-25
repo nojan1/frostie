@@ -1,9 +1,17 @@
+import type { CSSProperties } from 'react';
+import { imageUrl } from '../game/images';
 import { mergeActions, renderActions, type MergedAction } from '../game/actions';
 import { data } from '../game/data';
 import type { AbilityCard as Card, ResolvedStat } from '../game/types';
 import { AreaHexes } from './ActionList';
 
-const base = import.meta.env.BASE_URL;
+
+// The card frames are CSS backgrounds; pass their versioned URLs in as custom properties.
+const FRAMES = {
+  '--card-front': `url(${imageUrl('cards/monster-ability-front.webp')})`,
+  '--card-front-repeat': `url(${imageUrl('cards/monster-ability-front-repeat.webp')})`,
+  '--card-back': `url(${imageUrl('cards/monster-ability-back.webp')})`,
+} as CSSProperties;
 
 interface Props {
   /** The drawn card, or undefined to show the back of the deck. */
@@ -18,7 +26,7 @@ interface Props {
 export function AbilityCard({ card, stats, deckName }: Props) {
   if (!card) {
     return (
-      <div className="ability-card back" aria-label={`${deckName} ability deck`}>
+      <div className="ability-card back" style={FRAMES} aria-label={`${deckName} ability deck`}>
         <span className="deck-name">{deckName}</span>
       </div>
     );
@@ -31,7 +39,7 @@ export function AbilityCard({ card, stats, deckName }: Props) {
       )
     : [];
   return (
-    <div className="ability-card front" aria-label={`${card.name}, initiative ${card.initiative}`}>
+    <div className="ability-card front" style={FRAMES} aria-label={`${card.name}, initiative ${card.initiative}`}>
       <span className="name">{card.name}</span>
       <span className="card-initiative">{String(card.initiative).padStart(2, '0')}</span>
       <div className="card-actions">
@@ -39,7 +47,7 @@ export function AbilityCard({ card, stats, deckName }: Props) {
       </div>
       <span className="card-id">{card.cardId}</span>
       {card.shuffle && (
-        <img className="card-shuffle" src={`${base}images/shuffle.svg`} alt="Shuffle" title="Shuffle the deck at end of round" />
+        <img className="card-shuffle" src={imageUrl('shuffle.svg')} alt="Shuffle" title="Shuffle the deck at end of round" />
       )}
     </div>
   );

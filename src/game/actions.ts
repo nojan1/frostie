@@ -1,3 +1,4 @@
+import { imageUrl } from './images';
 import type { Action, GameData, ResolvedStat } from './types';
 
 export interface RenderedAction {
@@ -17,11 +18,10 @@ const CONDITION_STYLE_ACTIONS = new Set(['push', 'pull', 'pierce', 'swing']);
 
 /** Image path for an action, condition or element. Returns undefined when we have no icon. */
 export function iconFor(kind: 'action' | 'condition' | 'element', name: string): string | undefined {
-  const base = import.meta.env.BASE_URL;
-  if (kind === 'element') return `${base}images/elements/${name}.svg`;
-  if (kind === 'condition') return `${base}images/conditions/${name}.svg`;
-  if (CONDITION_STYLE_ACTIONS.has(name)) return `${base}images/conditions/${name}.svg`;
-  if (ICON_ACTIONS.has(name)) return `${base}images/actions/${name}.svg`;
+  if (kind === 'element') return imageUrl(`elements/${name}.svg`);
+  if (kind === 'condition') return imageUrl(`conditions/${name}.svg`);
+  if (CONDITION_STYLE_ACTIONS.has(name)) return imageUrl(`conditions/${name}.svg`);
+  if (ICON_ACTIONS.has(name)) return imageUrl(`actions/${name}.svg`);
   return undefined;
 }
 

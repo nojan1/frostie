@@ -93,7 +93,7 @@ If you put it behind a reverse proxy (for HTTPS, which iPads need for the copy-l
 - `public/images/`: monster portraits, condition, element and action icons, attack modifier cards and medallions, and the monster ability card frames (about 2 MB, webp)
 - `public/fonts/`: the Frosthaven card fonts Germania One and Markazi Text (SIL Open Font License)
 
-Run it again to pick up errata and fixes.
+Run it again to pick up errata and fixes. It also writes `src/data/images.generated.json`, a content hash for each image. The app adds it to image URLs (`?v=…`), so a changed image always gets a new URL and browsers never show a stale copy. If you change files in `public/images` by hand, run `npm run image-versions` (a test fails if you forget).
 
 ```
 scripts/import-data.mjs     GHS data -> app data + images

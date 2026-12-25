@@ -309,7 +309,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 }
 .ability-card.back {
   display: flex; align-items: flex-end; justify-content: center; height: 16em;
-  background: url('/images/cards/monster-ability-back.webp') center top / 100% auto no-repeat #2a1210;
+  background: var(--card-back) center top / 100% auto no-repeat #2a1210;
 }
 .ability-card .deck-name {
   font-family: 'germaniaone', serif; font-size: 1.5em; margin-bottom: 0.85em;
@@ -318,8 +318,8 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 .ability-card.front { display: flex; flex-direction: column; padding: 2.4em 0.8em 2.2em 3.6em; }
 .ability-card.front::before,
 .ability-card.front::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-size: 100% auto; }
-.ability-card.front::before { background-image: url('/images/cards/monster-ability-front.webp'); background-position: 0 -0.6em; background-repeat: no-repeat; z-index: -1; }
-.ability-card.front::after { background-image: url('/images/cards/monster-ability-front-repeat.webp'); background-repeat: repeat-y; z-index: -2; }
+.ability-card.front::before { background-image: var(--card-front); background-position: 0 -0.6em; background-repeat: no-repeat; z-index: -1; }
+.ability-card.front::after { background-image: var(--card-front-repeat); background-repeat: repeat-y; z-index: -2; }
 .ability-card .name {
   position: absolute; top: 0.2em; left: 0; right: 0;
   font-family: 'germaniaone', serif; font-size: 1.7em; line-height: 1.3; filter: drop-shadow(0 0 2px #000);

@@ -1,3 +1,4 @@
+import { imageUrl } from '../game/images';
 import { renderActions, resolveLabel } from '../game/actions';
 import { data } from '../game/data';
 import { effectiveStat, type GameAction, type GameState, type MonsterGroup } from '../game/state';
@@ -24,14 +25,13 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
   const notes = [...new Set(stats.flatMap((s) => s.notes))].map((n) => resolveLabel(n, data.labels)).filter(Boolean);
   const usedNumbers = new Set(group.standees.map((s) => s.number));
   const full = monster.count > 0 && usedNumbers.size >= monster.count;
-  const base = import.meta.env.BASE_URL;
 
   return (
     <section className={`card monster ${group.standees.length ? '' : 'off-board'} ${group.ally ? 'ally' : ''}`}>
       <div className="monster-id">
         <div className="portrait-wrap">
           {monster.thumbnail ? (
-            <img className="portrait" src={`${base}images/monsters/${monster.thumbnail}`} alt="" />
+            <img className="portrait" src={imageUrl(`monsters/${monster.thumbnail}`)} alt="" />
           ) : (
             <div className="portrait" />
           )}
@@ -62,10 +62,10 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
               <span className="stat-type">{stat.type}</span>
               <span title="Hit points">♥ {stat.health}</span>
               <span title="Move">
-                <img className="icon mono" src={`${base}images/actions/move.svg`} alt="Move" /> {stat.movement}
+                <img className="icon mono" src={imageUrl('actions/move.svg')} alt="Move" /> {stat.movement}
               </span>
               <span title="Attack">
-                <img className="icon mono" src={`${base}images/actions/attack.svg`} alt="Attack" /> {stat.attack}
+                <img className="icon mono" src={imageUrl('actions/attack.svg')} alt="Attack" /> {stat.attack}
               </span>
             </div>
             <ActionList actions={renderActions(stat.actions, stat, data.labels)} />
