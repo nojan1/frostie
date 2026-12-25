@@ -21,6 +21,9 @@ const SPARSE = [
   `/${IMAGES}/action/*.svg`,
   `/${IMAGES}/shuffle.svg`,
   `/${IMAGES}/fh/attackmodifier/icons/`,
+  ...['plus0', 'plus1', 'minus1', 'plus2', 'minus2', 'null', 'double', 'bless', 'curse', 'am-back'].map(
+    (c) => `/${IMAGES}/attackmodifier/${c}.webp`,
+  ),
   `/${IMAGES}/fh/monster/abilities/`,
   // Frosthaven-style card fonts (both SIL Open Font License)
   '/src/fonts/germaniaone.woff2',
@@ -80,9 +83,12 @@ copyDir(join(img, 'fh', 'element'), join(publicImages, 'elements'), (f) =>
 );
 copyDir(join(img, 'action'), join(publicImages, 'actions'), (f) => f.endsWith('.svg'));
 copyFileSync(join(img, 'shuffle.svg'), join(publicImages, 'shuffle.svg'));
-// Monster attack modifier medallions (the monster deck only uses these).
-copyDir(join(img, 'fh', 'attackmodifier', 'icons'), join(publicImages, 'modifiers'), (f) =>
-  /^(plus0|plus1|plus2|minus1|minus2|null|double|bless|curse)\.(webp|png)$/.test(f),
+// Monster attack modifier cards (full card art and the card back), plus the bless/curse medallions.
+copyDir(join(img, 'attackmodifier'), join(publicImages, 'modifiers'), (f) =>
+  /^(plus0|plus1|plus2|minus1|minus2|null|double|bless|curse|am-back)\.(webp|png)$/.test(f),
+);
+copyDir(join(img, 'fh', 'attackmodifier', 'icons'), join(publicImages, 'modifiers', 'icons'), (f) =>
+  /^(bless|curse)\.(webp|png)$/.test(f),
 );
 // Monster ability card frames: front (top), front-repeat (extends the card downwards), back.
 copyDir(join(img, 'fh', 'monster', 'abilities'), join(publicImages, 'cards'), (f) => /\.(webp|png)$/.test(f));

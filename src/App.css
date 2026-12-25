@@ -340,24 +340,23 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 .card-id { position: absolute; left: 0.8em; bottom: 0.5em; font-size: 0.95em; opacity: 0.85; }
 .card-shuffle { position: absolute; right: 0.7em; bottom: 0.6em; width: 1.8em; filter: invert(1) drop-shadow(0 0 2px #000); }
 
-/* monster attack modifiers: Frosthaven medallion on a card */
-.modifiers .drawn { display: flex; gap: 0.45rem; margin: 0.4rem 0; min-height: 3.6rem; align-items: center; flex-wrap: wrap; }
-.modifier-card {
-  position: relative; width: 5.4rem; aspect-ratio: 3 / 2; border-radius: 0.5rem; flex: none;
-  display: grid; place-items: center; overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #3d5468 0%, #1c2a38 60%, #121c26 100%);
-  border: 2px solid #8fa8bd; box-shadow: 0 2px 6px #0008, inset 0 0 0 3px #0f1720;
+/* monster attack modifiers: printed card art (3:2) */
+.modifiers .drawn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0.5rem 0; min-height: 5.5rem; align-items: center; }
+.modifiers .drawn .none {
+  grid-column: 1 / -1; justify-self: center; width: 60%; aspect-ratio: 3 / 2; display: grid; place-items: center;
+  border: 2px dashed var(--border); border-radius: 6%;
 }
-.modifier-card .medallion { height: 82%; width: auto; max-width: 92%; object-fit: contain; filter: drop-shadow(0 2px 3px #000a); }
-.modifier-card.bless .medallion, .modifier-card.curse .medallion { height: 70%; }
-.modifier-card .am-shuffle { position: absolute; right: 0.3rem; bottom: 0.25rem; width: 1rem; filter: invert(1); opacity: 0.9; }
-.modifier-card.back {
-  background:
-    repeating-linear-gradient(45deg, #ffffff10 0 2px, transparent 2px 10px),
-    repeating-linear-gradient(-45deg, #ffffff10 0 2px, transparent 2px 10px),
-    radial-gradient(circle, #2b3f52, #131d27);
+.modifier-card { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 6%; box-shadow: 0 2px 8px #000a; }
+.modifiers .drawn.n1 .modifier-card { grid-column: 1 / -1; width: 60%; justify-self: center; }
+.deck-row { align-items: center; }
+.deck-row button { white-space: nowrap; padding-inline: 0.55rem; }
+.modifier-pile { position: relative; width: 3.9rem; flex: none; display: inline-block; line-height: 0; margin-right: 0.35rem; }
+.modifier-pile img { width: 100%; height: auto; border-radius: 6%; box-shadow: 0 1px 4px #000a; }
+.modifier-pile .count {
+  position: absolute; right: -0.4rem; bottom: -0.35rem; min-width: 1.5rem; height: 1.5rem; padding: 0 0.3rem;
+  display: grid; place-items: center; line-height: 1; border-radius: 0.75rem;
+  background: var(--panel); border: 2px solid var(--accent); font-weight: 700; font-size: 0.8rem; color: var(--text);
 }
-.modifier-card.back .count { font-family: 'germaniaone', serif; font-size: 1.6rem; text-shadow: 0 0 4px #000; }
-.modifier-card.back.empty { opacity: 0.4; }
-.modifier-card.small { width: auto; height: auto; aspect-ratio: auto; background: none; border: 0; box-shadow: none; overflow: visible; }
-.modifier-card.small .medallion { height: 1.9rem; width: auto; max-width: none; }
+.modifier-pile.empty { opacity: 0.4; }
+.modifier-icon { height: 1.9rem; width: auto; }
+.shuffle-note { margin: 0.2rem 0 0; }

@@ -26,25 +26,31 @@ const LABEL: Record<Modifier, string> = {
   curse: 'Curse (null, removed when drawn)',
 };
 
-/** The modifiers that make the deck shuffle at the end of the round. */
-const SHUFFLES = new Set<Modifier>(['x2', 'null']);
-
-/** A monster attack modifier card with the Frosthaven medallion. */
-export function ModifierCard({ card, small }: { card: Modifier; small?: boolean }) {
-  const art = ART[card];
+/** A monster attack modifier card (the printed card art; 2× and Null carry the shuffle mark). */
+export function ModifierCard({ card }: { card: Modifier }) {
   return (
-    <div className={`modifier-card ${art} ${small ? 'small' : ''}`} role="img" aria-label={LABEL[card]} title={LABEL[card]}>
-      <img className="medallion" src={`${base}images/modifiers/${art}.webp`} alt="" />
-      {SHUFFLES.has(card) && <img className="am-shuffle" src={`${base}images/shuffle.svg`} alt="" />}
-    </div>
+    <img
+      className="modifier-card"
+      src={`${base}images/modifiers/${ART[card]}.webp`}
+      alt={LABEL[card]}
+      title={LABEL[card]}
+      width={600}
+      height={400}
+    />
   );
 }
 
-/** The face-down draw pile. */
+/** Small bless/curse medallion for the counters. */
+export function ModifierIcon({ card }: { card: 'bless' | 'curse' }) {
+  return <img className="modifier-icon" src={`${base}images/modifiers/icons/${card}.webp`} alt={card} title={LABEL[card]} />;
+}
+
+/** The face-down draw pile with the number of cards left. */
 export function ModifierBack({ count }: { count: number }) {
   return (
-    <div className={`modifier-card back ${count === 0 ? 'empty' : ''}`} aria-label={`${count} cards in the draw pile`}>
+    <span className={`modifier-pile ${count === 0 ? 'empty' : ''}`} title={`${count} cards in the draw pile`}>
+      <img src={`${base}images/modifiers/am-back.webp`} alt="" width={600} height={400} />
       <span className="count">{count}</span>
-    </div>
+    </span>
   );
 }
