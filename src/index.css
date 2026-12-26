@@ -1,18 +1,170 @@
 :root {
+  /* Theme colours. Each theme sets the base colours; the tints below are derived
+     from them, except in the default theme, which keeps its hand-picked values. */
+  --tint-warn: color-mix(in srgb, var(--elite) 10%, var(--panel));
+  --tint-warn-line: color-mix(in srgb, var(--elite) 35%, var(--panel));
+  --tint-warn-chip: color-mix(in srgb, var(--elite) 20%, var(--panel));
+  --tint-good: color-mix(in srgb, var(--hp) 22%, var(--panel));
+  --tint-notice: color-mix(in srgb, var(--hp) 14%, var(--panel));
+  --tint-accent: color-mix(in srgb, var(--accent) 20%, var(--panel));
+  --tint-bad: color-mix(in srgb, var(--boss) 20%, var(--panel));
+  --tint-bad-soft: color-mix(in srgb, var(--boss) 10%, var(--panel));
+  --chip-on: color-mix(in srgb, var(--accent) 25%, var(--panel-2));
+  --lane: color-mix(in srgb, var(--panel) 30%, var(--bg));
+  --lane-odd: color-mix(in srgb, var(--panel) 55%, var(--bg));
+  --line: color-mix(in srgb, var(--muted) 55%, var(--bg));
+
+  font: 15px/1.4 system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+}
+
+:root,
+:root[data-theme='default'] {
   --bg: #0f1720;
+  --aside-bg: #131d28;
   --panel: #18232f;
   --panel-2: #1f2d3b;
   --border: #2c3e50;
   --text: #dbe7f0;
   --muted: #8ba0b3;
   --accent: #7cc4ff;
+  --on-accent: #08131d;
   --elite: #e8c547;
   --boss: #e06c75;
   --hp: #4caf7a;
-  font: 15px/1.4 system-ui, 'Segoe UI', Roboto, sans-serif;
-  color: var(--text);
-  background: var(--bg);
-  color-scheme: dark;
+  --good: #7fd6a2;
+  --info: #6aa6e8;
+  --objective: #9b8bd1;
+}
+:root:not([data-theme]),
+:root[data-theme='default'] {
+  --tint-warn: #262113;
+  --tint-warn-line: #5a4a1c;
+  --tint-warn-chip: #3b3216;
+  --tint-good: #1f3b2c;
+  --tint-notice: #15301f;
+  --tint-accent: #17344d;
+  --tint-bad: #3d1e22;
+  --tint-bad-soft: #2a1a1d;
+  --chip-on: #34495e;
+  --lane: #121b25;
+  --lane-odd: #16212d;
+  --line: #4b6175;
+}
+
+/* https://www.nordtheme.com */
+:root[data-theme='nord'] {
+  --bg: #2b303b;
+  --aside-bg: #2e3440;
+  --panel: #3b4252;
+  --panel-2: #434c5e;
+  --border: #4c566a;
+  --text: #eceff4;
+  --muted: #a3adbf;
+  --accent: #88c0d0;
+  --on-accent: #2e3440;
+  --elite: #ebcb8b;
+  --boss: #bf616a;
+  --hp: #a3be8c;
+  --good: #a3be8c;
+  --info: #81a1c1;
+  --objective: #b48ead;
+}
+
+/* https://github.com/morhetz/gruvbox (dark, hard contrast) */
+:root[data-theme='gruvbox'] {
+  --bg: #1d2021;
+  --aside-bg: #232526;
+  --panel: #282828;
+  --panel-2: #3c3836;
+  --border: #504945;
+  --text: #ebdbb2;
+  --muted: #a89984;
+  --accent: #83a598;
+  --on-accent: #1d2021;
+  --elite: #fabd2f;
+  --boss: #fb4934;
+  --hp: #b8bb26;
+  --good: #b8bb26;
+  --info: #8ec07c;
+  --objective: #d3869b;
+}
+
+/* Nyan: space blue, poptart pink and a lot of rainbow. Just for fun. */
+:root[data-theme='nyan'] {
+  --bg: #0b2a55;
+  --aside-bg: #0e3163;
+  --panel: #143a70;
+  --panel-2: #1c4784;
+  --border: #3a68ad;
+  --text: #fff4fb;
+  --muted: #b0c8ec;
+  --accent: #ff99cc;
+  --on-accent: #3a0b2a;
+  --elite: #ffdd33;
+  --boss: #ff4d6d;
+  --hp: #33ee66;
+  --good: #7dff9a;
+  --info: #33ccff;
+  --objective: #b388ff;
+  --rainbow: linear-gradient(90deg, #ff3b30, #ff9500, #ffdd00, #33ee66, #0aa2ff, #8a4dff);
+  background: #0b2a55;
+}
+/* A sky full of stars (two tiled layers) that slowly twinkle. */
+:root[data-theme='nyan'] body::before,
+:root[data-theme='nyan'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(2.5px 2.5px at 20px 30px, #fff, transparent 70%),
+    radial-gradient(2px 2px at 150px 80px, #ffe3f2, transparent 70%),
+    radial-gradient(3px 3px at 90px 150px, #fff, transparent 70%),
+    radial-gradient(2px 2px at 200px 170px, #d6ecff, transparent 70%);
+  background-size: 230px 210px;
+}
+:root[data-theme='nyan'] body::after {
+  background-position: 110px 95px;
+  animation: nyan-twinkle 2.4s ease-in-out infinite alternate;
+}
+@keyframes nyan-twinkle {
+  from { opacity: 0.15; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='nyan'] body::after { animation: none; }
+}
+:root[data-theme='nyan'] .topbar { border-bottom: 4px solid; border-image: var(--rainbow) 1; }
+:root[data-theme='nyan'] .footer { border-top: 4px solid; border-image: var(--rainbow) 1; }
+:root[data-theme='nyan'] .hpbar > div { background: var(--rainbow); background-size: 12rem 100%; }
+:root[data-theme='nyan'] .primary { background: var(--rainbow); border-color: transparent; color: #1a0b24; text-shadow: 0 0 6px #fff8; }
+:root[data-theme='nyan'] .turns,
+:root[data-theme='nyan'] .setup-screen { background: transparent; }
+:root[data-theme='nyan'] .app { background: transparent; }
+:root[data-theme='nyan'] aside { background: #0e316399; }
+:root[data-theme='nyan'] .card { box-shadow: 0 0 0 1px #ff99cc22, 0 4px 14px #0006; }
+
+/* https://github.com/folke/tokyonight.nvim (night) */
+:root[data-theme='tokyo-night'] {
+  --bg: #16161e;
+  --aside-bg: #1a1b26;
+  --panel: #1f2335;
+  --panel-2: #292e42;
+  --border: #3b4261;
+  --text: #c0caf5;
+  --muted: #8b93bf;
+  --accent: #7aa2f7;
+  --on-accent: #16161e;
+  --elite: #e0af68;
+  --boss: #f7768e;
+  --hp: #73daca;
+  --good: #9ece6a;
+  --info: #7dcfff;
+  --objective: #bb9af7;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }

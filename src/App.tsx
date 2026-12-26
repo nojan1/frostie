@@ -18,6 +18,7 @@ import { changeCampaign, newNote, type CampaignState, type LogEvent } from './ga
 import { data, scenarioLabel } from './game/data';
 import { createReducer, ELEMENTS, turnOrder, type GameAction, type GameState, type NewCharacter } from './game/state';
 import type { AppDocs } from './sync/setup';
+import { applyTheme, storedTheme, THEMES, type Theme } from './theme';
 
 const UNDO_LIMIT = 50;
 const gameReducer = createReducer(data, Math.random);
@@ -296,7 +297,37 @@ export default function App({ docs }: { docs: AppDocs }) {
           onClose={() => setShowEnd(false)}
         />
       )}
+      <Footer />
       {showShare && <ShareDialog docs={docs} onClose={() => setShowShare(false)} />}
     </div>
+  );
+}
+
+function Footer() {
+  const [theme, setTheme] = useState<Theme>(storedTheme);
+  return (
+    <footer className="footer">
+      <span className="credits">
+        Data and images: Gloomhaven Secretariat ({data.source.license}), commit {data.source.commit.slice(0, 7)}. Frosthaven and all
+        game art © Cephalofair Games.
+      </span>
+      <label>
+        Theme
+        <select
+          value={theme}
+          onChange={(e) => {
+            const t = e.target.value as Theme;
+            setTheme(t);
+            applyTheme(t);
+          }}
+        >
+          {THEMES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </footer>
   );
 }

@@ -170,10 +170,6 @@ export function SetupScreen({ campaign, updateCampaign, preset, notice, onStart 
           )}
         </section>
       </div>
-      <p className="muted small-print credits">
-        Data and images: Gloomhaven Secretariat ({data.source.license}), commit {data.source.commit.slice(0, 7)}. Frosthaven and all game
-        art © Cephalofair Games.
-      </p>
     </main>
   );
 }
