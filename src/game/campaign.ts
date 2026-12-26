@@ -13,9 +13,44 @@ export interface PartyMember {
   level: number;
 }
 
+export type LogKind = 'started' | 'completed' | 'abandoned' | 'unlocked' | 'undone';
+
+/** Something that happened in the campaign, newest last. */
+export interface LogEntry {
+  id: string;
+  /** ISO time on the device that recorded it. */
+  at: string;
+  kind: LogKind;
+  scenario?: string;
+  level?: number;
+  /** Character names. */
+  characters?: string[];
+  /** Round the scenario ended in. */
+  rounds?: number;
+  /** Scenarios that became unlocked / blocked because of this. */
+  unlocked?: string[];
+  blocked?: string[];
+  /** Done in the campaign view instead of by playing. */
+  manual?: boolean;
+  /** Reminders that were shown when the scenario started. */
+  notes?: string[];
+}
+
+/** A reminder shown when the next scenario starts ("start with wound"). */
+export interface Note {
+  id: string;
+  text: string;
+  at: string;
+  /** Scenario that was being played or had just ended when it was written. */
+  scenario?: string;
+}
+
 export interface CampaignState {
   /** The party's characters; a scenario starts with some of them. */
   members: PartyMember[];
+  log: LogEntry[];
+  /** Reminders for the next scenario; moved into the game when it starts. */
+  notes: Note[];
   completed: string[];
   /** Scenarios unlocked by something the app can't track (events, buildings, puzzles). */
   manualUnlocks: string[];
@@ -26,6 +61,8 @@ export interface CampaignState {
 
 export const emptyCampaign = (): CampaignState => ({
   members: [],
+  log: [],
+  notes: [],
   completed: [],
   manualUnlocks: [],
   owned: [],
@@ -43,6 +80,54 @@ export function recommendedLevel(levels: number[], difficulty = 0): number {
   if (levels.length === 0) return 1;
   const avg = levels.reduce((a, b) => a + b, 0) / levels.length;
   return Math.min(7, Math.max(0, Math.ceil(avg / 2) + difficulty));
+}
+
+export const newId = () => `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+
+export function newNote(text: string, scenario?: string, now = new Date()): Note {
+  return { id: newId(), text: text.trim(), at: now.toISOString(), ...(scenario ? { scenario } : {}) };
+}
+
+/** Scenarios that went from locked to open, and that became blocked, between two campaign states. */
+export function unlockChanges(data: GameData, before: CampaignState, after: CampaignState) {
+  const idx = campaignIndex(data);
+  const unlocked: string[] = [];
+  const blocked: string[] = [];
+  for (const c of data.campaign) {
+    if (c.group === 'solo') continue;
+    const a = scenarioStatus(c, before, idx).status;
+    const b = scenarioStatus(c, after, idx).status;
+    if (a === 'locked' && (b === 'available' || b === 'needs')) unlocked.push(c.id);
+    if (a !== 'blocked' && b === 'blocked') blocked.push(c.id);
+  }
+  return { unlocked, blocked };
+}
+
+export type LogEvent = Omit<LogEntry, 'id' | 'at' | 'unlocked' | 'blocked'>;
+
+/**
+ * Applies a campaign change and records it in the log: the event, if given, with the
+ * scenarios it unlocked or blocked; otherwise an 'unlocked' entry if anything opened up.
+ */
+export function changeCampaign(
+  data: GameData,
+  before: CampaignState,
+  change: (c: CampaignState) => CampaignState,
+  event?: LogEvent,
+  now = new Date(),
+): CampaignState {
+  const after = change(before);
+  if (after === before && !event) return before;
+  const { unlocked, blocked } = unlockChanges(data, before, after);
+  if (!event && !unlocked.length && !blocked.length) return after;
+  const entry: LogEntry = {
+    id: newId(),
+    at: now.toISOString(),
+    ...(event ?? { kind: 'unlocked' as const }),
+    ...(unlocked.length ? { unlocked } : {}),
+    ...(blocked.length ? { blocked } : {}),
+  };
+  return { ...after, log: [...after.log, entry] };
 }
 
 export type Status = 'completed' | 'available' | 'needs' | 'locked' | 'blocked';

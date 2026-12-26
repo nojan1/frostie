@@ -22,7 +22,8 @@ export function normalizeGame(raw: unknown): GameState {
 }
 
 export function normalizeCampaign(raw: unknown): CampaignState {
-  return { ...emptyCampaign(), ...(raw && typeof raw === 'object' ? (raw as Partial<CampaignState>) : {}) };
+  const parsed = raw && typeof raw === 'object' ? (raw as Partial<CampaignState>) : {};
+  return { ...emptyCampaign(), ...parsed, log: parsed.log ?? [], notes: parsed.notes ?? [] };
 }
 
 export interface AppDocs {

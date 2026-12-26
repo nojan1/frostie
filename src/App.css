@@ -174,6 +174,44 @@ summary.chip::-webkit-details-marker { display: none; }
 .dialog header { justify-content: space-between; }
 
 /* ---------------------------------------------------------------- narrow / portrait fallback */
+/* ---------------------------------------------------------------- reminders / log */
+.notes-editor { display: flex; flex-direction: column; gap: 0.4rem; }
+.notes-editor form input { flex: 1; min-width: 0; min-height: 40px; }
+.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.notes li {
+  display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.3rem 0.3rem 0.6rem;
+  background: #2b2614; border: 1px solid var(--elite); border-radius: 8px;
+}
+.notes li span { flex: 1; }
+.setup-reminders { margin: 0.9rem 0 0.4rem; }
+.setup-reminders h3 { font-size: 0.95rem; margin: 0 0 0.35rem; }
+.card.reminders { border-color: var(--elite); background: #262113; }
+.card.reminders.all-done { border-color: var(--border); background: var(--panel); }
+.card.reminders ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.card.reminders label { text-transform: none; font-size: 0.95rem; display: flex; align-items: flex-start; gap: 0.5rem; }
+.card.reminders input { width: 1.25rem; height: 1.25rem; flex: none; margin-top: 0.1rem; }
+.card.reminders li.done { color: var(--muted); text-decoration: line-through; }
+.end-note { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.6rem; }
+.end-note textarea { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.6rem; resize: vertical; }
+.log { max-width: 52rem; }
+.log-title { font-size: 1.15rem; margin: 0; }
+.log-entries { list-style: none; margin: 0.35rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.log-entry {
+  display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.45rem 0.6rem;
+  background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 10px;
+}
+.log-entry.completed { border-left-color: var(--hp); }
+.log-entry.abandoned { border-left-color: var(--boss); }
+.log-entry.started { border-left-color: #6aa6e8; }
+.log-entry.unlocked { border-left-color: var(--elite); }
+.log-icon { width: 1.4rem; text-align: center; flex: none; }
+.log-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.log-unlocked { color: #7fd6a2; font-size: 0.9rem; }
+.log-blocked { color: var(--boss); font-size: 0.9rem; }
+.log-time { white-space: nowrap; padding-top: 0.1rem; }
+.log-delete { opacity: 0.5; }
+.counts.three { grid-template-columns: repeat(3, 1fr); }
+
 @media (max-width: 960px) {
   .app { height: auto; overflow: visible; display: block; }
   .topbar { flex-wrap: wrap; position: sticky; top: 0; z-index: 10; }

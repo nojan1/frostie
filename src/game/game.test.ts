@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { data as loaded } from './data';
 import { mergeActions, renderActions, resolveLabel, type RenderedAction } from './actions';
 import { evaluate } from './expression';
-import { classHealth, recommendedLevel } from './campaign';
+import { changeCampaign, classHealth, emptyCampaign, newNote, recommendedLevel, unlockChanges } from './campaign';
 import { describeRule } from './rules';
 import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnOrder, type GameState } from './state';
 import { evalFormula, resolveStat } from './stats';
@@ -89,8 +89,7 @@ describe('renderActions', () => {
   });
 
   it('renders every ability card without leftover placeholders', () => {
-    const walk = (nodes: ReturnType<typeof renderActions>): string[] =>
-      nodes.flatMap((n) => [n.text, ...walk(n.children)]);
+    const walk = (nodes: ReturnType<typeof renderActions>): string[] => nodes.flatMap((n) => [n.text, ...walk(n.children)]);
     for (const [deckName, cards] of Object.entries(data.decks)) {
       for (const card of cards) {
         const texts = walk(renderActions(card.actions, undefined, data.labels));
@@ -235,7 +234,10 @@ describe('scenario rules', () => {
     const stat = effectiveStat(data, s, 'city-guard', 'normal')!;
     // Innate Shield 1 + rule Shield 1 = Shield 2 at level 1, plus Retaliate 2.
     expect(stat.actions).toEqual(
-      expect.arrayContaining([expect.objectContaining({ type: 'shield', value: 2 }), expect.objectContaining({ type: 'retaliate', value: 2 })]),
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'shield', value: 2 }),
+        expect.objectContaining({ type: 'retaliate', value: 2 }),
+      ]),
     );
     expect(resolveLabel(stat.notes[0], data.labels)).toContain('City Guards');
     expect(s.pendingRules).toEqual([]);
@@ -404,7 +406,8 @@ describe('scenario flow', () => {
     const { reduce, state } = setup();
     let s = reduce(state, { type: 'startScenario', id: '0', characters: party });
     const hounds = () => s.groups.find((g) => g.monster === 'hound')!;
-    for (const st of hounds().standees) s = reduce(s, { type: 'changeStandeeHp', monster: 'hound', number: st.number, delta: -99 });
+    for (const st of hounds().standees)
+      s = reduce(s, { type: 'changeStandeeHp', monster: 'hound', number: st.number, delta: -99 });
     expect(hounds().standees).toHaveLength(0);
     expect(turnOrder(s, data).some((t) => t.id === 'hound')).toBe(false);
   });
@@ -436,5 +439,69 @@ describe('party', () => {
     expect(recommendedLevel([3, 4], 1)).toBe(3);
     expect(recommendedLevel([1], -1)).toBe(0);
     expect(recommendedLevel([9, 9], 2)).toBe(7);
+  });
+});
+
+describe('campaign log', () => {
+  const at = new Date('2026-12-26T19:30:00Z');
+  const complete = (id: string) => (c: ReturnType<typeof emptyCampaign>) => ({ ...c, completed: [...c.completed, id] });
+
+  it('records a completed scenario with what it unlocked and blocked', () => {
+    const c = changeCampaign(
+      data,
+      { ...emptyCampaign(), completed: ['0', '1'] },
+      complete('2'),
+      {
+        kind: 'completed',
+        scenario: '2',
+        level: 1,
+        rounds: 7,
+        characters: ['Ana'],
+      },
+      at,
+    );
+    expect(c.completed).toContain('2');
+    expect(c.log).toHaveLength(1);
+    expect(c.log[0]).toMatchObject({ kind: 'completed', scenario: '2', rounds: 7, at: at.toISOString(), unlocked: ['4B'] });
+    expect(c.log[0].blocked).toEqual(expect.arrayContaining(['3']));
+  });
+
+  it('logs unlocks that come from a change without an event', () => {
+    const before = { ...emptyCampaign(), completed: ['0'] };
+    const after = changeCampaign(data, before, complete('1'));
+    expect(after.log).toEqual([expect.objectContaining({ kind: 'unlocked', unlocked: ['2', '3'] })]);
+    expect(unlockChanges(data, before, after).unlocked).toEqual(['2', '3']);
+  });
+
+  it('leaves the log alone when nothing opens up and no event is given', () => {
+    const before = emptyCampaign();
+    const after = changeCampaign(data, before, (c) => ({ ...c, showSpoilers: true }));
+    expect(after.log).toEqual([]);
+    expect(changeCampaign(data, before, (c) => c)).toBe(before);
+  });
+
+  it('a started entry needs no unlocks', () => {
+    const c = changeCampaign(data, emptyCampaign(), (x) => x, { kind: 'started', scenario: '0' });
+    expect(c.log[0]).toMatchObject({ kind: 'started', scenario: '0' });
+    expect(c.log[0].unlocked).toBeUndefined();
+  });
+});
+
+describe('reminders', () => {
+  it('are carried into the scenario and can be ticked off', () => {
+    const reducer = createReducer(data, seeded());
+    const note = newNote('  Start with wound ', '1');
+    expect(note.text).toBe('Start with wound');
+    let s = reducer(initialState(seeded()), {
+      type: 'startScenario',
+      id: data.scenarios[0].id,
+      characters: [{ name: 'Ana', maxHp: 8 }],
+      notes: [note],
+    });
+    expect(s.notes).toEqual([note]);
+    s = reducer(s, { type: 'toggleNote', id: note.id });
+    expect(s.notes[0].done).toBe(true);
+    s = reducer(s, { type: 'endScenario' });
+    expect(s.notes).toEqual([]);
   });
 });

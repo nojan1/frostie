@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import './App.css';
 import { CampaignView } from './components/CampaignView';
 import { CharacterCard } from './components/CharacterCard';
+import { LogView } from './components/LogView';
+import { RemindersPanel } from './components/RemindersPanel';
 import { ModifierDeckPanel } from './components/ModifierDeckPanel';
 import { MonsterGroupCard } from './components/MonsterGroupCard';
 import { RulesPanel } from './components/RulesPanel';
@@ -12,7 +14,7 @@ import { RoomsPanel } from './components/RoomsPanel';
 import { SetupScreen } from './components/SetupScreen';
 import { ShareDialog, SyncBadge } from './components/ShareDialog';
 import { iconFor } from './game/actions';
-import { campaignIndex, scenarioStatus, type CampaignState } from './game/campaign';
+import { changeCampaign, newNote, type CampaignState, type LogEvent } from './game/campaign';
 import { data, scenarioLabel } from './game/data';
 import { createReducer, ELEMENTS, turnOrder, type GameAction, type GameState, type NewCharacter } from './game/state';
 import type { AppDocs } from './sync/setup';
@@ -52,12 +54,14 @@ export default function App({ docs }: { docs: AppDocs }) {
     setCanUndo(rest.length > 0);
     docs.game.apply(() => prev);
   };
-  const updateCampaign = (fn: (c: CampaignState) => CampaignState) => docs.campaign.apply(fn);
+  /** Changes the campaign and records it (and anything it unlocked) in the log. */
+  const updateCampaign = (fn: (c: CampaignState) => CampaignState, event?: LogEvent) =>
+    docs.campaign.apply((c) => changeCampaign(data, c, fn, event));
 
   const [showShare, setShowShare] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showEnd, setShowEnd] = useState(false);
-  const [view, setView] = useState<'play' | 'campaign'>('play');
+  const [view, setView] = useState<'play' | 'campaign' | 'log'>('play');
   /** Scenario picked in the campaign view, preselected on the setup screen. */
   const [preset, setPreset] = useState<string>();
   /** Message for the setup screen after a scenario ends. */
@@ -78,33 +82,61 @@ export default function App({ docs }: { docs: AppDocs }) {
   };
 
   const startScenario = (id: string, level: number, characters: NewCharacter[]) => {
-    dispatch({ type: 'startScenario', id, level, characters });
+    // Pending reminders move into the game, where they're shown until ticked off.
+    const notes = docs.campaign.view.notes;
+    dispatch({ type: 'startScenario', id, level, characters, notes });
+    const carried = new Set(notes.map((n) => n.id));
+    updateCampaign((c) => ({ ...c, notes: c.notes.filter((n) => !carried.has(n.id)) }), {
+      kind: 'started',
+      scenario: id,
+      level,
+      characters: characters.map((c) => c.name),
+      ...(notes.length ? { notes: notes.map((n) => n.text) } : {}),
+    });
     setNotice(undefined);
     setPreset(undefined);
   };
 
-  const completeScenario = () => {
+  /** Log details for the scenario that is ending. */
+  const ending = () => ({
+    scenario: state.scenario!,
+    level: state.level,
+    rounds: state.round,
+    characters: state.characters.map((c) => c.name),
+  });
+  const withNote = (c: CampaignState, note: string) => (note.trim() ? [...c.notes, newNote(note, state.scenario)] : c.notes);
+
+  const completeScenario = (note: string) => {
     const id = state.scenario!;
-    const idx = campaignIndex(data);
-    const availableBefore = new Set(
-      data.campaign.filter((c) => scenarioStatus(c, campaign, idx).status === 'available').map((c) => c.id),
+    updateCampaign(
+      (c) => ({ ...c, completed: c.completed.includes(id) ? c.completed : [...c.completed, id], notes: withNote(c, note) }),
+      { kind: 'completed', ...ending() },
     );
-    updateCampaign((c) => (c.completed.includes(id) ? c : { ...c, completed: [...c.completed, id] }));
-    const after = docs.campaign.view;
-    const unlocked = data.campaign.filter(
-      (c) => !c.solo && !availableBefore.has(c.id) && scenarioStatus(c, after, idx).status === 'available',
-    );
+    const entry = docs.campaign.view.log.at(-1);
+    const unlocked = (entry?.kind === 'completed' && entry.unlocked) || [];
     const done = data.scenarios.find((s) => s.id === id);
+    const label = (cid: string) => {
+      const c = data.campaign.find((x) => x.id === cid);
+      return c ? scenarioLabel(c) : cid;
+    };
     setNotice(
-      `${done ? scenarioLabel(done) : 'Scenario'} completed.` +
-        (unlocked.length ? ` Now available: ${unlocked.map((c) => scenarioLabel(c)).join(', ')}.` : ''),
+      `${done ? scenarioLabel(done) : 'Scenario'} completed.` + (unlocked.length ? ` Unlocked: ${unlocked.map(label).join(', ')}.` : ''),
     );
     docs.game.apply((s) => gameReducer(s, { type: 'endScenario' }));
     clearUndo();
     setShowEnd(false);
   };
 
-  const abandonScenario = () => {
+  const abandonScenario = (note: string) => {
+    // The reminders weren't used up: bring them back for the next attempt.
+    const carried = state.notes.map(({ done: _done, ...n }) => n);
+    updateCampaign(
+      (c) => {
+        const known = new Set(c.notes.map((n) => n.id));
+        return { ...c, notes: withNote({ ...c, notes: [...carried.filter((n) => !known.has(n.id)), ...c.notes] }, note) };
+      },
+      { kind: 'abandoned', ...ending() },
+    );
     docs.game.apply((s) => gameReducer(s, { type: 'endScenario' }));
     clearUndo();
     setNotice(undefined);
@@ -125,6 +157,9 @@ export default function App({ docs }: { docs: AppDocs }) {
           </button>
           <button className={view === 'campaign' ? 'on' : ''} onClick={() => setView('campaign')}>
             Campaign
+          </button>
+          <button className={view === 'log' ? 'on' : ''} onClick={() => setView('log')}>
+            Log
           </button>
         </div>
         {view === 'play' && !scenario && (
@@ -188,11 +223,13 @@ export default function App({ docs }: { docs: AppDocs }) {
             )}
           </>
         )}
-        {view === 'campaign' && <div className="spacer" />}
+        {view !== 'play' && <div className="spacer" />}
         <SyncBadge docs={docs} onClick={() => setShowShare(true)} />
       </header>
 
-      {view === 'campaign' ? (
+      {view === 'log' ? (
+        <LogView campaign={campaign} update={updateCampaign} />
+      ) : view === 'campaign' ? (
         <CampaignView campaign={campaign} update={updateCampaign} onPlay={playScenario} />
       ) : !scenario ? (
         <SetupScreen
@@ -240,6 +277,7 @@ export default function App({ docs }: { docs: AppDocs }) {
           </div>
 
           <aside>
+            <RemindersPanel notes={state.notes} dispatch={dispatch} />
             <RulesPanel state={state} dispatch={dispatch} />
             <ModifierDeckPanel deck={state.modifiers} dispatch={dispatch} />
             <RoomsPanel state={state} dispatch={dispatch} />

@@ -8,6 +8,7 @@ import {
   prettySticker,
   scenarioStatus,
   type CampaignState,
+  type LogEvent,
   type ScenarioStatus,
   type Status,
 } from '../game/campaign';
@@ -37,9 +38,13 @@ const FILTERS: [Filter, string][] = [
 
 interface Props {
   campaign: CampaignState;
-  update: (fn: (c: CampaignState) => CampaignState) => void;
+  update: (fn: (c: CampaignState) => CampaignState, event?: LogEvent) => void;
   onPlay: (id: string) => void;
 }
+
+/** Log event for ticking a scenario done / not done in the campaign view. */
+const doneEvent = (campaign: CampaignState, id: string): LogEvent =>
+  campaign.completed.includes(id) ? { kind: 'undone', scenario: id, manual: true } : { kind: 'completed', scenario: id, manual: true };
 
 const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -95,7 +100,7 @@ export function CampaignView({ campaign, update, onPlay }: Props) {
             selected={selected}
             title={title}
             onSelect={setSelected}
-            onToggleDone={(id) => update((c) => ({ ...c, completed: toggle(c.completed, id) }))}
+            onToggleDone={(id) => update((c) => ({ ...c, completed: toggle(c.completed, id) }), doneEvent(campaign, id))}
           />
         ) : (
           <FlowChart statuses={statuses} campaign={campaign} selected={selected} onSelect={setSelected} />
@@ -316,7 +321,7 @@ function ScenarioDetails(props: {
   statuses: Map<string, ScenarioStatus>;
   campaign: CampaignState;
   title: (c: CampaignScenario) => string;
-  update: (fn: (c: CampaignState) => CampaignState) => void;
+  update: (fn: (c: CampaignState) => CampaignState, event?: LogEvent) => void;
   onSelect: (id: string) => void;
   onPlay: (id: string) => void;
   onClose: () => void;
@@ -366,11 +371,20 @@ function ScenarioDetails(props: {
       </p>
 
       <div className="row wrap">
-        <button className={done ? '' : 'primary'} onClick={() => update((s) => ({ ...s, completed: toggle(s.completed, c.id) }))}>
+        <button
+          className={done ? '' : 'primary'}
+          onClick={() => update((s) => ({ ...s, completed: toggle(s.completed, c.id) }), doneEvent(campaign, c.id))}
+        >
           {done ? 'Mark as not done' : '✓ Mark as done'}
         </button>
         {st.status === 'locked' && (
-          <button onClick={() => update((s) => ({ ...s, manualUnlocks: [...s.manualUnlocks, c.id] }))}>Unlock</button>
+          <button
+            onClick={() =>
+              update((s) => ({ ...s, manualUnlocks: [...s.manualUnlocks, c.id] }), { kind: 'unlocked', scenario: c.id, manual: true })
+            }
+          >
+            Unlock
+          </button>
         )}
         {campaign.manualUnlocks.includes(c.id) && !st.unlockedBy.length && !c.initial && (
           <button className="ghost" onClick={() => update((s) => ({ ...s, manualUnlocks: s.manualUnlocks.filter((x) => x !== c.id) }))}>
@@ -419,7 +433,7 @@ function ScenarioDetails(props: {
 function CampaignSummary(props: {
   statuses: Map<string, ScenarioStatus>;
   campaign: CampaignState;
-  update: (fn: (c: CampaignState) => CampaignState) => void;
+  update: (fn: (c: CampaignState) => CampaignState, event?: LogEvent) => void;
 }) {
   const { statuses, campaign, update } = props;
   const counts = new Map<Status, number>();
@@ -472,7 +486,8 @@ function CampaignSummary(props: {
         <button
           className="ghost"
           onClick={() => {
-            if (confirm('Clear all campaign progress?')) update((c) => ({ ...c, completed: [], manualUnlocks: [], owned: [] }));
+            if (confirm('Clear all campaign progress, the log and the reminders? The party roster is kept.'))
+              update((c) => ({ ...c, completed: [], manualUnlocks: [], owned: [], log: [], notes: [] }));
           }}
         >
           Reset campaign progress

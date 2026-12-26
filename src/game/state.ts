@@ -14,6 +14,7 @@ import {
 } from './rules';
 import { monsterTypes, resolveStat } from './stats';
 import type { GameData, MonsterType, ResolvedStat, Room, ScenarioObjective, ScenarioRule } from './types';
+import type { Note } from './campaign';
 
 export const ELEMENTS = ['fire', 'ice', 'air', 'earth', 'light', 'dark'] as const;
 export type Element = (typeof ELEMENTS)[number];
@@ -123,9 +124,16 @@ export interface GameState {
   /** Monsters killed this scenario, by monster name. */
   kills: Record<string, number>;
   pendingRules: PendingRule[];
+  /** Reminders carried over from the campaign when the scenario started. */
+  notes: ScenarioNote[];
   appliedRules: string[];
   handledRules: string[];
   disabledRules: string[];
+}
+
+export interface ScenarioNote extends Note {
+  /** Ticked off during the scenario. */
+  done?: boolean;
 }
 
 export type Rng = () => number;
@@ -156,6 +164,7 @@ export function initialState(rng: Rng): GameState {
     modifiers: { drawPile: shuffle(BASE_MODIFIERS, rng), discard: [], lastDrawn: [] },
     kills: {},
     pendingRules: [],
+    notes: [],
     appliedRules: [],
     handledRules: [],
     disabledRules: [],
@@ -178,7 +187,8 @@ export type GameAction =
    * id: ScenarioData.id. Starts with these characters at this level (player count = number
    * of characters); without them the current level, player count and characters are kept.
    */
-  | { type: 'startScenario'; id: string; level?: number; characters?: NewCharacter[] }
+  | { type: 'startScenario'; id: string; level?: number; characters?: NewCharacter[]; notes?: Note[] }
+  | { type: 'toggleNote'; id: string }
   /** Scenario completed or abandoned: back to setup. */
   | { type: 'endScenario' }
   | { type: 'reveal'; key: string }
@@ -453,6 +463,7 @@ export function createReducer(data: GameData, rng: Rng) {
           playerCount: action.characters ? Math.min(4, Math.max(1, action.characters.length)) : s.playerCount,
           characters,
           scenario: scenario.id,
+          notes: action.notes ?? [],
         };
         for (const name of [...scenario.monsters, ...scenario.allies]) if (data.monsters[name]) next = withGroup(next, name);
         for (const room of scenario.initialRooms) next = spawnRoom(next, room);
@@ -461,6 +472,9 @@ export function createReducer(data: GameData, rng: Rng) {
 
       case 'endScenario':
         return { ...initialState(rng), level: s.level, playerCount: s.playerCount };
+
+      case 'toggleNote':
+        return { ...s, notes: s.notes.map((n) => (n.id === action.id ? { ...n, done: !n.done } : n)) };
 
       case 'reveal':
         return reveal(s, action.key);

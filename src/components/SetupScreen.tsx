@@ -3,6 +3,8 @@ import {
   campaignIndex,
   classHealth,
   isHidden,
+  newId,
+  newNote,
   recommendedLevel,
   scenarioStatus,
   type CampaignState,
@@ -11,6 +13,7 @@ import {
 import { data, scenarioLabel } from '../game/data';
 import { imageUrl } from '../game/images';
 import { classOf, memberToCharacter } from '../game/party';
+import { NotesEditor } from './NotesEditor';
 import type { NewCharacter } from '../game/state';
 
 const MAX_CHARACTERS = 4;
@@ -31,7 +34,6 @@ interface Props {
   onStart: (scenario: string, level: number, characters: NewCharacter[]) => void;
 }
 
-const newId = () => `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
 
 export function ClassIcon({ classId }: { classId?: string }) {
   const cls = classId ? classOf(classId) : undefined;
@@ -143,6 +145,14 @@ export function SetupScreen({ campaign, updateCampaign, preset, notice, onStart 
               Scenario level <strong>{level}</strong>
               {playing.length > 0 && <span className="muted small"> (party average {avg.toFixed(1).replace(/\.0$/, '')})</span>}
             </span>
+          </div>
+          <div className="setup-reminders">
+            <h3>Reminders {campaign.notes.length > 0 && <span className="muted small">(shown when the scenario starts)</span>}</h3>
+            <NotesEditor
+              notes={campaign.notes}
+              onAdd={(text) => updateCampaign((c) => ({ ...c, notes: [...c.notes, newNote(text)] }))}
+              onRemove={(id) => updateCampaign((c) => ({ ...c, notes: c.notes.filter((n) => n.id !== id) }))}
+            />
           </div>
           <p className="muted small">
             {playing.length} {playing.length === 1 ? 'character' : 'characters'}: {playing.map((m) => m.name).join(', ') || '—'}
