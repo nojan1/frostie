@@ -97,7 +97,8 @@ aside .card h2 { font-size: 0.95rem; margin-bottom: 0.3rem; }
 .stat-line { display: flex; gap: 0.7rem; align-items: baseline; font-weight: 700; flex-wrap: wrap; }
 .stat-type { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; width: 3.2rem; }
 .stat.elite .stat-type { color: var(--elite); }
-.immune { font-size: 0.75rem; color: var(--muted); margin: 0.25rem 0 0; }
+.immune { font-size: 0.75rem; color: var(--muted); margin: 0.3rem 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; }
+.immune img { width: 1.35rem; height: 1.35rem; }
 .rule-notes { grid-column: 1 / -1; font-size: 0.85rem; background: var(--tint-warn); border: 1px solid var(--tint-warn-line); border-radius: 8px; padding: 0.3rem 0.6rem; }
 .rule-notes p { margin: 0.2rem 0; }
 
@@ -174,6 +175,19 @@ summary.chip::-webkit-details-marker { display: none; }
 .dialog header { justify-content: space-between; }
 
 /* ---------------------------------------------------------------- narrow / portrait fallback */
+/* ---------------------------------------------------------------- campaigns dialog */
+.campaigns h3 { font-size: 0.95rem; margin: 1rem 0 0.3rem; }
+.campaigns input { flex: 1; min-width: 0; min-height: 44px; }
+.campaigns button { min-height: 44px; }
+.campaigns .error { color: var(--boss); }
+.campaign-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.campaign-list li {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.6rem;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+}
+.campaign-list li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.campaign-list li > button:not(.ghost) { background: var(--panel); }
+
 /* ---------------------------------------------------------------- reminders / log */
 .notes-editor { display: flex; flex-direction: column; gap: 0.4rem; }
 .notes-editor form input { flex: 1; min-width: 0; min-height: 40px; }

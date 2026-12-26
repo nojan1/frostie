@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import './App.css';
+import { CampaignsDialog } from './components/CampaignsDialog';
 import { CampaignView } from './components/CampaignView';
 import { CharacterCard } from './components/CharacterCard';
 import { LogView } from './components/LogView';
@@ -59,6 +60,7 @@ export default function App({ docs }: { docs: AppDocs }) {
   const updateCampaign = (fn: (c: CampaignState) => CampaignState, event?: LogEvent) =>
     docs.campaign.apply((c) => changeCampaign(data, c, fn, event));
 
+  const [showCampaigns, setShowCampaigns] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showEnd, setShowEnd] = useState(false);
@@ -231,7 +233,7 @@ export default function App({ docs }: { docs: AppDocs }) {
       {view === 'log' ? (
         <LogView campaign={campaign} update={updateCampaign} />
       ) : view === 'campaign' ? (
-        <CampaignView campaign={campaign} update={updateCampaign} onPlay={playScenario} />
+        <CampaignView campaign={campaign} update={updateCampaign} onPlay={playScenario} onCampaigns={() => setShowCampaigns(true)} />
       ) : !scenario ? (
         <SetupScreen
           key={preset ?? ''}
@@ -298,6 +300,14 @@ export default function App({ docs }: { docs: AppDocs }) {
         />
       )}
       <Footer />
+      {showCampaigns && (
+        <CampaignsDialog
+          docs={docs}
+          campaign={campaign}
+          onRename={(name) => updateCampaign((c) => ({ ...c, name }))}
+          onClose={() => setShowCampaigns(false)}
+        />
+      )}
       {showShare && <ShareDialog docs={docs} onClose={() => setShowShare(false)} />}
     </div>
   );

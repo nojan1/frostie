@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { renderSVG } from 'uqr';
-import { createParty, leaveParty, partyUrl, type AppDocs } from '../sync/setup';
+import { createParty, leaveParty, partyUrl, unsharedCampaign, type AppDocs } from '../sync/setup';
 
 const STATUS_TEXT = {
   connecting: 'Connecting…',
@@ -92,7 +92,9 @@ export function ShareDialog({ docs, onClose }: { docs: AppDocs; onClose: () => v
             <button
               className="ghost"
               onClick={() => {
-                if (confirm('Leave this party on this device? You keep a local copy; other devices are not affected.')) leaveParty(docs);
+                const replaces = unsharedCampaign() ? ' The copy REPLACES the unshared campaign already on this device.' : '';
+                if (confirm(`Leave this party on this device? You keep a local copy; other devices are not affected.${replaces}`))
+                  leaveParty(docs);
               }}
             >
               Leave party on this device

@@ -40,6 +40,7 @@ interface Props {
   campaign: CampaignState;
   update: (fn: (c: CampaignState) => CampaignState, event?: LogEvent) => void;
   onPlay: (id: string) => void;
+  onCampaigns: () => void;
 }
 
 /** Log event for ticking a scenario done / not done in the campaign view. */
@@ -48,7 +49,7 @@ const doneEvent = (campaign: CampaignState, id: string): LogEvent =>
 
 const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-export function CampaignView({ campaign, update, onPlay }: Props) {
+export function CampaignView({ campaign, update, onPlay, onCampaigns }: Props) {
   const [mode, setMode] = useState<'list' | 'chart'>('list');
   const [filter, setFilter] = useState<Filter>('available');
   const [query, setQuery] = useState('');
@@ -121,7 +122,7 @@ export function CampaignView({ campaign, update, onPlay }: Props) {
             onClose={() => setSelected(undefined)}
           />
         ) : (
-          <CampaignSummary statuses={statuses} campaign={campaign} update={update} />
+          <CampaignSummary statuses={statuses} campaign={campaign} update={update} onCampaigns={onCampaigns} />
         )}
       </aside>
     </main>
@@ -434,8 +435,9 @@ function CampaignSummary(props: {
   statuses: Map<string, ScenarioStatus>;
   campaign: CampaignState;
   update: (fn: (c: CampaignState) => CampaignState, event?: LogEvent) => void;
+  onCampaigns: () => void;
 }) {
-  const { statuses, campaign, update } = props;
+  const { statuses, campaign, update, onCampaigns } = props;
   const counts = new Map<Status, number>();
   for (const [id, st] of statuses) {
     if (idx.byId.get(id)?.group === 'solo') continue;
@@ -447,7 +449,7 @@ function CampaignSummary(props: {
   return (
     <>
       <section className="card">
-        <h2>Campaign</h2>
+        <h2>{campaign.name || 'Campaign'}</h2>
         <div className="counts">
           {(['completed', 'available', 'needs', 'locked', 'blocked'] as Status[]).map((s) => (
             <div key={s} className={`count ${s}`}>
@@ -457,6 +459,7 @@ function CampaignSummary(props: {
           ))}
         </div>
         <p className="muted small-print">Tap a scenario to see how it connects. Tick the box to mark it done.</p>
+        <button onClick={onCampaigns}>New / switch campaign</button>
       </section>
 
       <section className="card">

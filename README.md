@@ -34,6 +34,7 @@ The game and campaign live on one device until you tap **Share** (top right) and
 - **Offline:** if the connection drops, the badge turns orange and you can keep playing. Changes are saved on the device (also across reloads) and sent when the connection returns.
 - **Rejoining:** a device remembers its party, so opening the app's normal address goes straight back to it.
 - **Undo** steps back through *your* changes on this device. It's cleared when someone else changes the game, so it never undoes their work.
+- **Several campaigns:** **New / switch campaign** in the Campaign tab starts an empty campaign with its own link and lists the other campaigns this device has opened. The old campaign is kept; if it was only on the device, it's saved to the server first.
 - **Leave party on this device** (in the Share dialog) keeps a local copy and stops syncing. Other devices aren't affected.
 
 There are no accounts: the link *is* the key, so anyone who has it can view and edit. Party ids are 128-bit random values, so they can't be guessed.

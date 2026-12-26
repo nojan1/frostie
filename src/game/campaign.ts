@@ -46,6 +46,8 @@ export interface Note {
 }
 
 export interface CampaignState {
+  /** Shown in the campaign list; empty if never named. */
+  name: string;
   /** The party's characters; a scenario starts with some of them. */
   members: PartyMember[];
   log: LogEntry[];
@@ -60,6 +62,7 @@ export interface CampaignState {
 }
 
 export const emptyCampaign = (): CampaignState => ({
+  name: '',
   members: [],
   log: [],
   notes: [],

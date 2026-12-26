@@ -1,5 +1,5 @@
 import { imageUrl } from '../game/images';
-import { renderActions, resolveLabel } from '../game/actions';
+import { iconFor, renderActions, resolveLabel } from '../game/actions';
 import { data } from '../game/data';
 import { effectiveStat, type GameAction, type GameState, type MonsterGroup } from '../game/state';
 import { monsterTypes } from '../game/stats';
@@ -62,7 +62,15 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
               </span>
             </div>
             <ActionList actions={renderActions(stat.actions, stat, data.labels)} />
-            {stat.immunities.length > 0 && <p className="immune">Immune: {stat.immunities.join(', ')}</p>}
+            {stat.immunities.length > 0 && (
+              <p className="immune" aria-label={`Immune to ${stat.immunities.join(', ')}`}>
+                <span>Immune</span>
+                {stat.immunities.map((c) => {
+                  const icon = iconFor('condition', c);
+                  return icon ? <img key={c} src={icon} alt="" title={c} /> : <span key={c}>{c}</span>;
+                })}
+              </p>
+            )}
           </div>
         ))}
         {notes.length > 0 && (
