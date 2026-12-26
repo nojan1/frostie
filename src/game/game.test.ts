@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { data as loaded } from './data';
 import { mergeActions, renderActions, resolveLabel, type RenderedAction } from './actions';
 import { evaluate } from './expression';
+import { classHealth, recommendedLevel } from './campaign';
 import { describeRule } from './rules';
 import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnOrder, type GameState } from './state';
 import { evalFormula, resolveStat } from './stats';
@@ -308,5 +309,132 @@ describe('mergeActions', () => {
   });
   it('shows one value when there is no elite', () => {
     expect(mergeActions([act('Heal 3')])[0].parts).toEqual([{ text: 'Heal 3' }]);
+  });
+});
+
+describe('scenario flow', () => {
+  const setup = () => {
+    const rng = seeded(7);
+    return { reduce: createReducer(data, rng), state: initialState(rng) };
+  };
+  const party = [
+    { name: 'Ana', maxHp: 10, memberId: 'm1', classId: 'banner-spear' },
+    { name: 'Bo', maxHp: 6, memberId: 'm2', classId: 'boneshaper' },
+    { name: 'Cy', maxHp: 8, memberId: 'm3', classId: 'blinkblade' },
+  ];
+
+  it('starts with the chosen characters, level and player count', () => {
+    const { reduce, state } = setup();
+    const s = reduce(state, { type: 'startScenario', id: '1', level: 2, characters: party });
+    expect(s.scenario).toBe('1');
+    expect(s.level).toBe(2);
+    expect(s.playerCount).toBe(3);
+    expect(s.characters.map((c) => [c.name, c.hp, c.memberId])).toEqual([
+      ['Ana', 10, 'm1'],
+      ['Bo', 6, 'm2'],
+      ['Cy', 8, 'm3'],
+    ]);
+  });
+
+  it('places the starting room objectives with HP from their formula', () => {
+    const { reduce, state } = setup();
+    // Scenario 6 starts with six Snowdrifts at L+C HP.
+    const s = reduce(state, { type: 'startScenario', id: '6', level: 2, characters: party });
+    expect(s.objectives).toHaveLength(6);
+    expect(s.objectives.every((o) => o.name === 'Snowdrift' && o.maxHp === 5 && o.hp === 5)).toBe(true);
+    expect(s.objectives.map((o) => o.number)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('evaluates bracketed formulas and allows objectives without HP', () => {
+    const { reduce, state } = setup();
+    // Scenario 35: Crain (escort, initiative 50, [Math.floor((Cx(L+3)/2))] HP) and Debris (0 HP).
+    let s = reduce(state, { type: 'startScenario', id: '35', level: 2, characters: party });
+    const crain = s.objectives.find((o) => o.name === 'Crain')!;
+    expect([crain.maxHp, crain.initiative, crain.escort, crain.marker]).toEqual([7, 50, true, 'a']);
+    const debris = s.objectives.find((o) => o.name === 'Debris')!;
+    expect(debris.maxHp).toBe(0);
+    s = reduce(s, { type: 'changeObjectiveHp', id: debris.id, delta: -1 });
+    expect(s.objectives.some((o) => o.id === debris.id)).toBe(true);
+  });
+
+  it('numbers objectives with the same name', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '1', level: 3, characters: party });
+    s = reduce(s, { type: 'addObjective', name: 'Crate', maxHp: 4 });
+    s = reduce(s, { type: 'addObjective', name: 'Crate', maxHp: 4 });
+    expect(s.objectives.map((o) => `${o.name} ${o.number}`)).toEqual(['Crate 1', 'Crate 2']);
+  });
+
+  it('removes an objective when its HP reaches 0', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '1', characters: party });
+    s = reduce(s, { type: 'addObjective', name: 'Door', maxHp: 2 });
+    const id = s.objectives[0].id;
+    s = reduce(s, { type: 'changeObjectiveHp', id, delta: -1 });
+    expect(s.objectives[0].hp).toBe(1);
+    s = reduce(s, { type: 'changeObjectiveHp', id, delta: -1 });
+    expect(s.objectives).toHaveLength(0);
+  });
+
+  it('puts NPCs with an initiative in the turn order, after characters on a tie', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '1', characters: party });
+    s = reduce(s, { type: 'addObjective', name: 'Prisoner', maxHp: 6, initiative: 50, escort: true });
+    s = reduce(s, { type: 'addObjective', name: 'Altar', maxHp: 6 });
+    s = reduce(s, { type: 'updateCharacter', id: s.characters[0].id, patch: { initiative: 50 } });
+    const order = turnOrder(s, data).filter((t) => t.initiative === 50);
+    expect(order.map((t) => [t.kind, t.name])).toEqual([
+      ['character', 'Ana'],
+      ['objective', 'Prisoner'],
+    ]);
+    expect(turnOrder(s, data).some((t) => t.name === 'Altar')).toBe(false);
+  });
+
+  it('adds guests and party members during a scenario, but each member only once', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '1', characters: party.slice(0, 2) });
+    s = reduce(s, { type: 'addCharacter', name: 'Guest', maxHp: 9 });
+    s = reduce(s, { type: 'addCharacter', ...party[0] });
+    expect(s.characters.map((c) => c.name)).toEqual(['Ana', 'Bo', 'Guest']);
+    expect(s.characters[2].memberId).toBeUndefined();
+    expect(s.playerCount).toBe(2);
+  });
+
+  it('hides monster groups once every standee is dead', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '0', characters: party });
+    const hounds = () => s.groups.find((g) => g.monster === 'hound')!;
+    for (const st of hounds().standees) s = reduce(s, { type: 'changeStandeeHp', monster: 'hound', number: st.number, delta: -99 });
+    expect(hounds().standees).toHaveLength(0);
+    expect(turnOrder(s, data).some((t) => t.id === 'hound')).toBe(false);
+  });
+
+  it('ends the scenario back to setup, keeping only the level', () => {
+    const { reduce, state } = setup();
+    let s = reduce(state, { type: 'startScenario', id: '1', level: 3, characters: party });
+    s = reduce(s, { type: 'endScenario' });
+    expect(s.scenario).toBeUndefined();
+    expect(s.characters).toEqual([]);
+    expect(s.groups).toEqual([]);
+    expect(s.objectives).toEqual([]);
+    expect(s.level).toBe(3);
+  });
+});
+
+describe('party', () => {
+  it('gives class HP by level', () => {
+    expect(classHealth(data, 'banner-spear', 1)).toBe(10);
+    expect(classHealth(data, 'banner-spear', 9)).toBe(26);
+    expect(classHealth(data, 'boneshaper', 3)).toBe(8);
+    expect(classHealth(data, 'nope', 1)).toBeUndefined();
+  });
+
+  it('recommends half the average level, rounded up, plus difficulty', () => {
+    expect(recommendedLevel([1, 1, 1])).toBe(1);
+    expect(recommendedLevel([3, 4])).toBe(2);
+    expect(recommendedLevel([5, 5, 6])).toBe(3);
+    expect(recommendedLevel([3, 4], 1)).toBe(3);
+    expect(recommendedLevel([1], -1)).toBe(0);
+    expect(recommendedLevel([9, 9], 2)).toBe(7);
   });
 });

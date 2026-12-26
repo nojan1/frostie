@@ -13,7 +13,7 @@ import {
   type Moment,
 } from './rules';
 import { monsterTypes, resolveStat } from './stats';
-import type { GameData, MonsterType, ResolvedStat, Room, ScenarioRule } from './types';
+import type { GameData, MonsterType, ResolvedStat, Room, ScenarioObjective, ScenarioRule } from './types';
 
 export const ELEMENTS = ['fire', 'ice', 'air', 'earth', 'light', 'dark'] as const;
 export type Element = (typeof ELEMENTS)[number];
@@ -61,6 +61,34 @@ export interface Character {
   maxHp: number;
   initiative?: number;
   conditions: string[];
+  /** PartyMember.id when the character is from the party roster; absent for a guest. */
+  memberId?: string;
+  /** CharacterClass.name, for the icon. */
+  classId?: string;
+}
+
+/** A character to start a scenario with or add during one. */
+export interface NewCharacter {
+  name: string;
+  maxHp: number;
+  memberId?: string;
+  classId?: string;
+}
+
+/** An objective or NPC on the board: door, crate, altar, escort… Removed when its HP reaches 0 (maxHp 0: no HP). */
+export interface Objective {
+  id: string;
+  name: string;
+  /** Distinguishes objectives with the same name (Crate 1, Crate 2). */
+  number: number;
+  hp: number;
+  maxHp: number;
+  conditions: string[];
+  /** Acts in the turn order at this initiative. */
+  initiative?: number;
+  /** On the players' side (escort). */
+  escort?: boolean;
+  marker?: string;
 }
 
 export interface ModifierDeck {
@@ -90,6 +118,7 @@ export interface GameState {
   permanentElements: Element[];
   characters: Character[];
   groups: MonsterGroup[];
+  objectives: Objective[];
   modifiers: ModifierDeck;
   /** Monsters killed this scenario, by monster name. */
   kills: Record<string, number>;
@@ -123,6 +152,7 @@ export function initialState(rng: Rng): GameState {
     permanentElements: [],
     characters: [],
     groups: [],
+    objectives: [],
     modifiers: { drawPile: shuffle(BASE_MODIFIERS, rng), discard: [], lastDrawn: [] },
     kills: {},
     pendingRules: [],
@@ -144,17 +174,22 @@ export type GameAction =
   | { type: 'reset' }
   | { type: 'setLevel'; level: number }
   | { type: 'setPlayerCount'; count: number }
-  /** id: ScenarioData.id */
-  | { type: 'startScenario'; id: string }
+  /**
+   * id: ScenarioData.id. Starts with these characters at this level (player count = number
+   * of characters); without them the current level, player count and characters are kept.
+   */
+  | { type: 'startScenario'; id: string; level?: number; characters?: NewCharacter[] }
+  /** Scenario completed or abandoned: back to setup. */
+  | { type: 'endScenario' }
   | { type: 'reveal'; key: string }
   | { type: 'addGroup'; monster: string }
-  | { type: 'removeGroup'; monster: string }
   | { type: 'addStandee'; monster: string; standeeType: MonsterType; number?: number }
-  | { type: 'removeStandee'; monster: string; number: number }
   | { type: 'changeStandeeHp'; monster: string; number: number; delta: number }
   | { type: 'toggleStandeeCondition'; monster: string; number: number; condition: string }
-  | { type: 'addCharacter'; name: string; maxHp: number }
-  | { type: 'removeCharacter'; id: string }
+  | ({ type: 'addCharacter' } & NewCharacter)
+  | { type: 'addObjective'; name: string; maxHp: number; initiative?: number; escort?: boolean; marker?: string }
+  | { type: 'changeObjectiveHp'; id: string; delta: number }
+  | { type: 'toggleObjectiveCondition'; id: string; condition: string }
   | { type: 'updateCharacter'; id: string; patch: Partial<Omit<Character, 'id'>> }
   | { type: 'toggleCharacterCondition'; id: string; condition: string }
   | { type: 'drawAbilities' }
@@ -222,7 +257,34 @@ export function createReducer(data: GameData, rng: Rng) {
     return mapGroup(s, monster, (g) => ({ ...g, standees: sortStandees([...g.standees, standee]) }));
   };
 
+  const newId = () => `${Date.now().toString(36)}-${Math.floor(rng() * 1e9).toString(36)}`;
+
+  const addObjective = (s: GameState, o: Omit<Objective, 'id' | 'number' | 'hp' | 'conditions'>): GameState => {
+    const used = new Set(s.objectives.filter((x) => x.name === o.name).map((x) => x.number));
+    let number = 1;
+    while (used.has(number)) number++;
+    // 0 HP: an objective that can't be damaged (debris, a pressure plate…).
+    const maxHp = Math.max(0, Math.round(o.maxHp) || 0);
+    return { ...s, objectives: [...s.objectives, { ...o, id: newId(), number, maxHp, hp: maxHp, conditions: [] }] };
+  };
+
+  /** HP of a scenario objective: its formula with L = level and C = number of characters. */
+  const objectiveHp = (s: GameState, o: ScenarioObjective) =>
+    tryEvaluate(String(o.health), { L: s.level, C: s.playerCount }, 0);
+
   const spawnRoom = (s: GameState, room: Room): GameState => {
+    const scenario = currentScenario(data, s);
+    for (const index of room.objectives ?? []) {
+      const o = scenario?.objectives[index - 1];
+      if (!o) continue;
+      s = addObjective(s, {
+        name: o.name,
+        maxHp: objectiveHp(s, o),
+        initiative: o.initiative,
+        escort: o.escort,
+        marker: o.marker,
+      });
+    }
     for (const entry of room.monster) {
       const m = data.monsters[entry.name];
       if (!m) continue;
@@ -382,11 +444,14 @@ export function createReducer(data: GameData, rng: Rng) {
       case 'startScenario': {
         const scenario = data.scenarios.find((sc) => sc.id === action.id);
         if (!scenario) return s;
+        const characters = action.characters
+          ? action.characters.map((c) => newCharacter(c))
+          : s.characters.map((c) => ({ ...c, hp: c.maxHp, initiative: undefined, conditions: [] }));
         let next: GameState = {
           ...initialState(rng),
-          level: s.level,
-          playerCount: s.playerCount,
-          characters: s.characters.map((c) => ({ ...c, hp: c.maxHp, initiative: undefined, conditions: [] })),
+          level: action.level !== undefined ? Math.min(7, Math.max(0, action.level)) : s.level,
+          playerCount: action.characters ? Math.min(4, Math.max(1, action.characters.length)) : s.playerCount,
+          characters,
           scenario: scenario.id,
         };
         for (const name of [...scenario.monsters, ...scenario.allies]) if (data.monsters[name]) next = withGroup(next, name);
@@ -394,26 +459,20 @@ export function createReducer(data: GameData, rng: Rng) {
         return queueRules(next, 'scenarioStart');
       }
 
+      case 'endScenario':
+        return { ...initialState(rng), level: s.level, playerCount: s.playerCount };
+
       case 'reveal':
         return reveal(s, action.key);
 
       case 'addGroup':
         return data.monsters[action.monster] ? withGroup(s, action.monster) : s;
 
-      case 'removeGroup':
-        return { ...s, groups: s.groups.filter((g) => g.monster !== action.monster) };
-
       case 'addStandee': {
         const m = data.monsters[action.monster];
         if (!m || !monsterTypes(m).includes(action.standeeType)) return s;
         return addStandee(s, action.monster, action.standeeType, action.number);
       }
-
-      case 'removeStandee':
-        return mapGroup(s, action.monster, (g) => ({
-          ...g,
-          standees: g.standees.filter((st) => st.number !== action.number),
-        }));
 
       case 'changeStandeeHp': {
         const group = s.groups.find((g) => g.monster === action.monster);
@@ -441,23 +500,37 @@ export function createReducer(data: GameData, rng: Rng) {
           ),
         }));
 
-      case 'addCharacter':
+      case 'addCharacter': {
+        if (action.memberId && s.characters.some((c) => c.memberId === action.memberId)) return s;
+        const { type: _type, ...c } = action;
+        return { ...s, characters: [...s.characters, newCharacter(c)] };
+      }
+
+      case 'addObjective':
+        return addObjective(s, {
+          name: action.name.trim() || 'Objective',
+          maxHp: action.maxHp,
+          initiative: action.initiative,
+          escort: action.escort,
+          marker: action.marker,
+        });
+
+      case 'changeObjectiveHp': {
+        const o = s.objectives.find((x) => x.id === action.id);
+        if (!o || o.maxHp === 0) return s;
+        const hp = Math.min(o.maxHp, Math.max(0, o.hp + action.delta));
+        // Destroyed objectives leave the board.
+        if (hp === 0) return { ...s, objectives: s.objectives.filter((x) => x.id !== o.id) };
+        return { ...s, objectives: s.objectives.map((x) => (x.id === o.id ? { ...x, hp } : x)) };
+      }
+
+      case 'toggleObjectiveCondition':
         return {
           ...s,
-          characters: [
-            ...s.characters,
-            {
-              id: `${Date.now().toString(36)}-${Math.floor(rng() * 1e6).toString(36)}`,
-              name: action.name,
-              hp: action.maxHp,
-              maxHp: action.maxHp,
-              conditions: [],
-            },
-          ],
+          objectives: s.objectives.map((x) =>
+            x.id === action.id ? { ...x, conditions: toggle(x.conditions, action.condition) } : x,
+          ),
         };
-
-      case 'removeCharacter':
-        return { ...s, characters: s.characters.filter((c) => c.id !== action.id) };
 
       case 'updateCharacter':
         return {
@@ -538,6 +611,19 @@ export function createReducer(data: GameData, rng: Rng) {
     }
   }
 
+  function newCharacter(c: NewCharacter): Character {
+    const maxHp = Math.max(1, Math.round(c.maxHp) || 1);
+    return {
+      id: newId(),
+      name: c.name.trim() || 'Character',
+      hp: maxHp,
+      maxHp,
+      conditions: [],
+      ...(c.memberId ? { memberId: c.memberId } : {}),
+      ...(c.classId ? { classId: c.classId } : {}),
+    };
+  }
+
   const drawFor = (g: MonsterGroup): MonsterGroup => {
     if (g.current !== undefined || g.standees.length === 0) return g;
     let { drawPile, discard } = g;
@@ -595,7 +681,8 @@ function toggle(list: string[], item: string): string[] {
 }
 
 export interface TurnEntry {
-  kind: 'character' | 'monster';
+  /** For objectives, id is the objective name: same-named objectives act together. */
+  kind: 'character' | 'monster' | 'objective';
   id: string;
   name: string;
   initiative?: number;
@@ -615,11 +702,19 @@ export function turnOrder(s: GameState, data: GameData): TurnEntry[] {
         const card = g.current !== undefined ? data.decks[g.deck]?.[g.current] : undefined;
         return { kind: 'monster' as const, id: g.monster, name: m.displayName, initiative: card?.initiative };
       }),
+    ...[...new Set(s.objectives.filter((o) => o.initiative !== undefined).map((o) => o.name))].map((name) => ({
+      kind: 'objective' as const,
+      id: name,
+      name,
+      initiative: s.objectives.find((o) => o.name === name)!.initiative,
+    })),
   ];
   return entries.sort((a, b) => {
     const ia = a.initiative ?? 100;
     const ib = b.initiative ?? 100;
     if (ia !== ib) return ia - ib;
-    return Number(a.kind === 'monster') - Number(b.kind === 'monster');
+    // Ties: characters, then objectives/NPCs, then monsters.
+    const rank = { character: 0, objective: 1, monster: 2 };
+    return rank[a.kind] - rank[b.kind];
   });
 }

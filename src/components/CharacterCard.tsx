@@ -1,7 +1,10 @@
+import { data } from '../game/data';
+import { imageUrl } from '../game/images';
 import type { Character, GameAction } from '../game/state';
 import { ConditionPicker } from './ConditionPicker';
 
 export function CharacterCard({ character: c, dispatch }: { character: Character; dispatch: (a: GameAction) => void }) {
+  const cls = data.characters.find((x) => x.name === c.classId);
   const update = (patch: Partial<Omit<Character, 'id'>>) => dispatch({ type: 'updateCharacter', id: c.id, patch });
   return (
     <section className={`card character ${c.hp === 0 ? 'dead' : ''}`}>
@@ -16,7 +19,17 @@ export function CharacterCard({ character: c, dispatch }: { character: Character
           update({ initiative: Number.isNaN(n) ? undefined : Math.min(99, Math.max(1, n)) });
         }}
       />
-      <h2>{c.name}</h2>
+      <div className="char-title">
+        {cls?.icon && <img className="class-icon" src={imageUrl(`characters/${cls.icon}`)} alt="" />}
+        <div>
+          <h2>{c.name}</h2>
+          <span className="muted small">
+            {cls?.displayName}
+            {!c.memberId && <span className="tag">guest</span>}
+            {c.hp === 0 && <span className="tag exhausted">exhausted</span>}
+          </span>
+        </div>
+      </div>
       <div className="char-hp">
         <button className="hp-btn" aria-label="Damage" onClick={() => update({ hp: c.hp - 1 })}>
           −
@@ -37,9 +50,6 @@ export function CharacterCard({ character: c, dispatch }: { character: Character
         active={c.conditions}
         onToggle={(condition) => dispatch({ type: 'toggleCharacterCondition', id: c.id, condition })}
       />
-      <button className="ghost remove" title="Remove character" onClick={() => dispatch({ type: 'removeCharacter', id: c.id })}>
-        ✕
-      </button>
     </section>
   );
 }

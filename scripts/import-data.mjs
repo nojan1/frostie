@@ -21,6 +21,7 @@ const SPARSE = [
   `/${IMAGES}/fh/element/`,
   `/${IMAGES}/action/*.svg`,
   `/${IMAGES}/shuffle.svg`,
+  `/${IMAGES}/character/icons/fh-*.svg`,
   `/${IMAGES}/fh/attackmodifier/icons/`,
   ...['plus0', 'plus1', 'minus1', 'plus2', 'minus2', 'null', 'double', 'bless', 'curse', 'am-back'].map(
     (c) => `/${IMAGES}/attackmodifier/${c}.webp`,
@@ -84,6 +85,13 @@ copyDir(join(img, 'fh', 'element'), join(publicImages, 'elements'), (f) =>
 );
 copyDir(join(img, 'action'), join(publicImages, 'actions'), (f) => f.endsWith('.svg'));
 copyFileSync(join(img, 'shuffle.svg'), join(publicImages, 'shuffle.svg'));
+// Character class icons, renamed fh-<class>.svg -> <class>.svg.
+mkdirSync(join(publicImages, 'characters'), { recursive: true });
+const classIcons = new Set();
+for (const f of readdirSync(join(img, 'character', 'icons')).filter((f) => /^fh-.*\.svg$/.test(f))) {
+  copyFileSync(join(img, 'character', 'icons', f), join(publicImages, 'characters', f.slice(3)));
+  classIcons.add(f.slice(3, -4));
+}
 // Monster attack modifier cards (full card art and the card back), plus the bless/curse medallions.
 copyDir(join(img, 'attackmodifier'), join(publicImages, 'modifiers'), (f) =>
   /^(plus0|plus1|plus2|minus1|minus2|null|double|bless|curse|am-back)\.(webp|png)$/.test(f),
@@ -162,17 +170,50 @@ const slimRules = (kind, index, rules = []) =>
       return out;
     });
 
-const slimRoom = (r) => ({ roomNumber: r.roomNumber, ref: r.ref, monster: r.monster ?? [] });
+const slimRoom = (r) => ({
+  roomNumber: r.roomNumber,
+  ref: r.ref,
+  monster: r.monster ?? [],
+  // 1-based indexes into the scenario's objectives (one entry per objective placed).
+  ...(r.objectives?.length ? { objectives: r.objectives } : {}),
+});
+const hasContent = (r) => r.monster?.length || r.objectives?.length;
+// Objectives and NPCs (doors, crates, escorts…): HP formula, map marker, and initiative for those that act.
+const slimObjective = (o) => ({
+  name: en.objective?.[o.name] ?? o.name,
+  health: o.health ?? 1,
+  ...(o.marker ? { marker: o.marker } : {}),
+  ...(o.escort ? { escort: true } : {}),
+  ...(o.initiative ? { initiative: o.initiative } : {}),
+});
 
 // Sections (read when a door opens, etc.) add rooms, monsters and rules to their parent scenario.
 const sectionsByParent = {};
 for (const file of jsonFiles('sections')) {
   const s = readJson('sections', file);
   if (!s.parent) continue;
-  if (!s.rooms?.some((r) => r.monster?.length) && !s.rules?.length) continue;
+  if (!s.rooms?.some(hasContent) && !s.rules?.length) continue;
   // Solo scenarios reuse main-campaign numbers, so key by group too.
   (sectionsByParent[`${s.group ?? ''}:${s.parent}`] ??= []).push(s);
 }
+
+// ---------------------------------------------------------------- character classes
+// Only the starting classes have display names in GHS; the others use their
+// community codenames (snowflake, drill…), which don't spoil the unlock.
+const titleCase = (name) => name.replace(/(^|-)(\w)/g, (_, sep, c) => (sep ? ' ' : '') + c.toUpperCase());
+const characters = jsonFiles('character').map((file) => {
+  const c = readJson('character', file);
+  const label = en.character?.fh?.[c.name];
+  return {
+    name: c.name,
+    displayName: (typeof label === 'string' ? label : label?.['']) ?? titleCase(c.name),
+    spoiler: !!c.spoiler,
+    color: c.color,
+    health: (c.stats ?? []).sort((a, b) => a.level - b.level).map((st) => st.health),
+    icon: classIcons.has(c.name) ? `${c.name}.svg` : undefined,
+  };
+});
+characters.sort((a, b) => Number(a.spoiler) - Number(b.spoiler) || a.displayName.localeCompare(b.displayName));
 
 const scenarios = [];
 for (const file of jsonFiles('scenarios')) {
@@ -190,6 +231,7 @@ for (const file of jsonFiles('scenarios')) {
     group: s.group,
     monsters: s.monsters,
     allies: s.allies ?? [],
+    objectives: (s.objectives ?? []).map(slimObjective),
     initialRooms: rooms.filter((r) => r.initial).map(slimRoom),
     rules: slimRules('scenario', id, s.rules),
     reveals: [
@@ -205,7 +247,7 @@ for (const file of jsonFiles('scenarios')) {
         key: `section-${sec.index}`,
         label: `Section ${sec.index}`,
         section: sec.index,
-        rooms: (sec.rooms ?? []).filter((r) => r.monster?.length).map(slimRoom),
+        rooms: (sec.rooms ?? []).filter(hasContent).map(slimRoom),
         rules: slimRules('section', prefix + sec.index, sec.rules),
       })),
     ],
@@ -271,6 +313,7 @@ const out = {
   conditions: base.conditions,
   monsters,
   decks,
+  characters,
   scenarios,
   campaign,
   labels: { custom: en.custom?.fh ?? {}, scenarioRules: en.scenario?.rules?.fh ?? {} },

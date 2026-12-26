@@ -4,8 +4,12 @@ A web app for running the monster side of Frosthaven at the table. It's designed
 
 ## What it does
 
-- **Scenario setup:** pick a scenario (campaign or solo), the level and the player count. The starting room's monsters are spawned as normal or elite, based on the player count. Allies (such as the City Guards in scenario 1) are tagged.
-- **Reveal rooms and sections:** spawns that room's or section's monsters and turns on its special rules.
+- **Party:** the party's characters (name, class, level) are stored with the campaign, so every device in a shared party sees the same roster. Max HP comes from the class and level.
+- **Scenario setup, once:** tick which party members are playing, pick a scenario (available ones first, locked names hidden unless spoilers are on) and a difficulty. The scenario level is worked out from the party's average level (half, rounded up), and the player count is the number of characters. The starting room's monsters and objectives are placed automatically; allies (such as the City Guards in scenario 1) are tagged.
+- **Locked in until it ends:** once started, the scenario can't be changed. **End** offers *Scenario completed* (marks it done in the campaign and tells you what it unlocked) or *Abandon scenario*; both go back to setup.
+- **Add menu** during a scenario: monsters (normal, elite or boss), objects and NPCs (the scenario's own objectives with their HP worked out, or anything custom, optionally with an initiative and as an escort), and players (party members who weren't in the starting line-up, or a guest just for this scenario).
+- **Nothing to delete by hand:** monsters leave when they die, and a monster group leaves the turn order when all its standees are dead. Objectives leave when their HP reaches 0. Characters at 0 HP are marked exhausted. Undo covers mistakes.
+- **Reveal rooms and sections:** places that room's or section's monsters and objectives and turns on its special rules.
 - **Special rules** (taken from the scenario and section data):
   - Rules tied to a round, such as "at the start of round 3, spawn…", or rules on even rounds, pop up in the side panel at the right moment. They must be applied or skipped before the round continues.
   - Death-triggered rules, such as "when all X are dead…" or "after N kills…", are checked automatically. A standee counts as killed when its HP reaches 0.
@@ -111,7 +115,7 @@ server/                     Node server: static files, party API, WebSocket sync
 
 ## Not supported yet
 
-- Objectives (doors, pylons, escort targets) as figures. Rules that depend on them show up as text instead of triggering automatically.
+- Special rules that refer to objectives (e.g. "when the door is destroyed") show up as text instead of triggering automatically.
 - Rule conditions that need map positions, such as "standees at marker B" or HP thresholds. These are shown at round boundaries for you to check yourself.
 - Campaign tracking only covers scenarios. Outpost phase, calendar, events, prosperity and achievements aren't tracked; buildings and stickers are simple checkboxes.
 - Character ability cards, character modifier decks, summons, loot deck.

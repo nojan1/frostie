@@ -3,7 +3,19 @@
 
 import type { CampaignScenario, GameData } from './types';
 
+/** A character in the party roster (shared by everyone in the party). */
+export interface PartyMember {
+  id: string;
+  /** Character name, as the player calls them. */
+  name: string;
+  /** CharacterClass.name */
+  classId: string;
+  level: number;
+}
+
 export interface CampaignState {
+  /** The party's characters; a scenario starts with some of them. */
+  members: PartyMember[];
   completed: string[];
   /** Scenarios unlocked by something the app can't track (events, buildings, puzzles). */
   manualUnlocks: string[];
@@ -12,7 +24,26 @@ export interface CampaignState {
   showSpoilers: boolean;
 }
 
-export const emptyCampaign = (): CampaignState => ({ completed: [], manualUnlocks: [], owned: [], showSpoilers: false });
+export const emptyCampaign = (): CampaignState => ({
+  members: [],
+  completed: [],
+  manualUnlocks: [],
+  owned: [],
+  showSpoilers: false,
+});
+
+/** Max HP for a class at a level (1–9); undefined for an unknown class. */
+export function classHealth(data: GameData, classId: string | undefined, level: number): number | undefined {
+  const c = data.characters.find((x) => x.name === classId);
+  return c?.health[Math.min(9, Math.max(1, level)) - 1];
+}
+
+/** Frosthaven scenario level: half the party's average level, rounded up, plus the difficulty (-1 easy … +2 very hard). */
+export function recommendedLevel(levels: number[], difficulty = 0): number {
+  if (levels.length === 0) return 1;
+  const avg = levels.reduce((a, b) => a + b, 0) / levels.length;
+  return Math.min(7, Math.max(0, Math.ceil(avg / 2) + difficulty));
+}
 
 export type Status = 'completed' | 'available' | 'needs' | 'locked' | 'blocked';
 

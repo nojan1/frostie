@@ -83,7 +83,6 @@ aside .card h2 { font-size: 0.95rem; margin-bottom: 0.3rem; }
 .card.monster.off-board { opacity: 0.65; }
 .card.monster.ally { border-color: var(--hp); }
 .monster-id { grid-area: id; display: flex; flex-direction: column; gap: 0.3rem; }
-.monster-id .remove { position: absolute; bottom: 0.3rem; left: 0.3rem; }
 .portrait-wrap { position: relative; width: 88px; height: 88px; }
 .portrait { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; background: var(--panel-2); border: 2px solid var(--border); }
 .portrait-wrap .initiative { position: absolute; right: -10px; bottom: -4px; background: var(--panel); }
@@ -132,11 +131,14 @@ button.boss { border-color: var(--boss); }
 .card.character { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; border-left: 4px solid var(--hp); }
 .card.character .initiative { border-color: var(--hp); }
 .card.character h2 { min-width: 7rem; }
+.char-title { display: flex; align-items: center; gap: 0.5rem; min-width: 9rem; }
+.char-title .tag { margin-left: 0.35rem; }
+.class-icon { width: 1.9rem; height: 1.9rem; object-fit: contain; flex: none; filter: drop-shadow(0 0 1px #000); }
+.tag.exhausted { background: var(--boss); color: #08131d; }
 .char-hp { display: flex; align-items: center; gap: 0.3rem; }
 .hp-block { width: 5rem; }
 .hp-block .hpbar { margin: 0.1rem 0 0; }
 .card.character .conditions { flex: 1; }
-.card.character .remove { align-self: center; }
 
 /* ---------------------------------------------------------------- conditions */
 .conditions { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
@@ -170,10 +172,6 @@ summary.chip::-webkit-details-marker { display: none; }
 .overlay { position: fixed; inset: 0; background: #000a; display: grid; place-items: center; z-index: 50; padding: 1rem; }
 .dialog { width: min(560px, 100%); max-height: 90dvh; overflow-y: auto; padding: 1rem 1.2rem; }
 .dialog header { justify-content: space-between; }
-.setup label { display: block; color: var(--muted); font-size: 0.85rem; margin-top: 0.8rem; }
-.setup select, .setup input { flex: 1; min-width: 0; min-height: 42px; }
-.setup input.narrow { flex: none; width: 4rem; }
-.setup button { min-height: 42px; }
 
 /* ---------------------------------------------------------------- narrow / portrait fallback */
 @media (max-width: 960px) {
@@ -184,7 +182,6 @@ summary.chip::-webkit-details-marker { display: none; }
   aside { order: -1; border-left: 0; background: none; padding-bottom: 0; }
   .card.monster { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'id' 'stats' 'card' 'standees'; }
   .ability-slot { width: min(100%, 300px); justify-self: center; }
-  .monster-id .remove { top: 0.3rem; right: 0.3rem; bottom: auto; left: auto; }
   .monster-title { margin-left: 0.7rem; }
   .monster-id { flex-direction: row; align-items: center; }
   .portrait-wrap, .portrait { width: 64px; height: 64px; }
@@ -360,3 +357,63 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 .modifier-pile.empty { opacity: 0.4; }
 .modifier-icon { height: 1.9rem; width: auto; }
 .shuffle-note { margin: 0.2rem 0 0; }
+
+/* ---------------------------------------------------------------- setup screen */
+.setup-screen { overflow-y: auto; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.setup-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+.setup-screen .card > header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.setup-screen select, .setup-screen input:not([type='checkbox']) { min-height: 44px; }
+.setup-screen button { min-height: 44px; }
+.roster { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.roster li {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.5rem;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+}
+.roster li.on { border-color: var(--hp); }
+.roster-pick { display: flex; align-items: center; gap: 0.55rem; flex: 1; min-width: 0; cursor: pointer; }
+.roster-pick input { width: 1.3rem; height: 1.3rem; flex: none; }
+.roster label.small { display: flex; align-items: center; gap: 0.3rem; }
+.roster .hp-note { width: 2.8rem; }
+.add-member input[aria-label='Character name'] { flex: 1; min-width: 9rem; }
+.add-member label { display: flex; align-items: center; gap: 0.3rem; }
+.scenario-select { width: 100%; }
+.level-row { justify-content: space-between; margin: 0.8rem 0 0.3rem; }
+.level-row label { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); }
+.notice { background: #15301f; border: 1px solid var(--hp); border-radius: 8px; padding: 0.5rem 0.7rem; margin: 0 0 0.6rem; }
+.start { width: 100%; margin-top: 0.5rem; }
+.credits { text-align: center; }
+.level-badge { font-size: 0.85rem; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 0.2rem 0.45rem; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- add menu / end dialog */
+.add-menu .tabs { display: flex; margin: 0.5rem 0 0.7rem; }
+.add-menu .tabs button { flex: 1; }
+.add-tab { display: flex; flex-direction: column; gap: 0.45rem; }
+.add-tab select { width: 100%; min-height: 44px; }
+.add-tab button, .add-tab input:not([type='checkbox']) { min-height: 42px; }
+.add-tab .row button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.add-tab button.big { flex: 1; text-transform: capitalize; }
+.add-tab button.elite { border-color: var(--elite); color: var(--elite); }
+.add-tab button.boss { border-color: var(--boss); color: var(--boss); }
+.add-tab label { display: flex; align-items: center; gap: 0.3rem; }
+.add-tab input[aria-label='Name'] { flex: 1; min-width: 10rem; }
+.add-tab .class-icon { width: 1.4rem; height: 1.4rem; }
+input.narrow { width: 4rem; }
+.done-line { min-height: 1.2em; color: var(--hp); margin: 0.6rem 0 0.4rem; }
+.add-menu > .primary { width: 100%; min-height: 44px; }
+.end-scenario .big { width: 100%; margin-top: 0.7rem; }
+button.danger { border-color: var(--boss); color: var(--boss); }
+
+/* ---------------------------------------------------------------- objectives / NPCs */
+.card.objective { border-left: 4px solid #9b8bd1; }
+.card.objective.escort { border-left-color: var(--hp); }
+.objective-title { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
+.objective-title .initiative { border-color: #9b8bd1; }
+
+@media (max-width: 960px) {
+  .setup-columns { grid-template-columns: minmax(0, 1fr); }
+  .setup-screen { padding: 0.6rem; }
+}
+@media (max-width: 560px) {
+  .roster li { flex-wrap: wrap; }
+  .roster-pick { flex-basis: 100%; }
+}

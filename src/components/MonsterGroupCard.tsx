@@ -46,13 +46,6 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
           </div>
           <p className="muted small">{group.drawPile.length} cards left</p>
         </div>
-        <button
-          className="ghost remove"
-          title="Remove monster group"
-          onClick={() => dispatch({ type: 'removeGroup', monster: group.monster })}
-        >
-          ✕
-        </button>
       </div>
 
       <div className="stat-columns">
@@ -111,13 +104,6 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
                     onClick={() => dispatch({ type: 'changeStandeeHp', monster: group.monster, number: st.number, delta: 1 })}
                   >
                     +
-                  </button>
-                  <button
-                    className="ghost"
-                    title="Remove standee (not a kill)"
-                    onClick={() => dispatch({ type: 'removeStandee', monster: group.monster, number: st.number })}
-                  >
-                    ✕
                   </button>
                 </div>
                 <div className="hpbar">

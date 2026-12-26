@@ -66,6 +66,7 @@ export interface ScenarioData {
   group?: string;
   monsters: string[];
   allies: string[];
+  objectives: ScenarioObjective[];
   initialRooms: Room[];
   rules: ScenarioRule[];
   /** Extra rooms or sections that spawn monsters (or add rules) when revealed. */
@@ -143,6 +144,33 @@ export interface Room {
   roomNumber: number;
   ref?: string;
   monster: RoomMonster[];
+  /** 1-based indexes into ScenarioData.objectives, one per objective placed. */
+  objectives?: number[];
+}
+
+/** An objective or NPC a scenario places: door, crate, altar, escort… */
+export interface ScenarioObjective {
+  name: string;
+  /** HP formula ("L+C", "Cx(L+2)") or a number. */
+  health: string | number;
+  marker?: string;
+  /** Fights on the players' side (escort). */
+  escort?: boolean;
+  /** Acts in the turn order at this initiative. */
+  initiative?: number;
+}
+
+/** A playable character class. */
+export interface CharacterClass {
+  name: string;
+  displayName: string;
+  /** Unlocked during the campaign (codename only, no spoiler). */
+  spoiler: boolean;
+  color: string;
+  /** Max HP at levels 1–9. */
+  health: number[];
+  /** Icon file name in public/images/characters. */
+  icon?: string;
 }
 
 /** A scenario's place in the campaign: how it is unlocked, blocked and linked. */
@@ -176,6 +204,7 @@ export interface GameData {
   conditions: string[];
   monsters: Record<string, MonsterData>;
   decks: Record<string, AbilityCard[]>;
+  characters: CharacterClass[];
   scenarios: ScenarioData[];
   campaign: CampaignScenario[];
   labels: { custom: Record<string, Record<string, string>>; scenarioRules: Record<string, unknown> };

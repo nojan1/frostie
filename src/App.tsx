@@ -5,12 +5,16 @@ import { CharacterCard } from './components/CharacterCard';
 import { ModifierDeckPanel } from './components/ModifierDeckPanel';
 import { MonsterGroupCard } from './components/MonsterGroupCard';
 import { RulesPanel } from './components/RulesPanel';
-import { RoomsPanel, SetupDialog } from './components/SetupPanel';
+import { AddMenu } from './components/AddMenu';
+import { EndScenarioDialog } from './components/EndScenarioDialog';
+import { ObjectiveCard } from './components/ObjectiveCard';
+import { RoomsPanel } from './components/RoomsPanel';
+import { SetupScreen } from './components/SetupScreen';
 import { ShareDialog, SyncBadge } from './components/ShareDialog';
 import { iconFor } from './game/actions';
-import type { CampaignState } from './game/campaign';
+import { campaignIndex, scenarioStatus, type CampaignState } from './game/campaign';
 import { data, scenarioLabel } from './game/data';
-import { createReducer, ELEMENTS, turnOrder, type GameAction, type GameState } from './game/state';
+import { createReducer, ELEMENTS, turnOrder, type GameAction, type GameState, type NewCharacter } from './game/state';
 import type { AppDocs } from './sync/setup';
 
 const UNDO_LIMIT = 50;
@@ -50,20 +54,65 @@ export default function App({ docs }: { docs: AppDocs }) {
   };
   const updateCampaign = (fn: (c: CampaignState) => CampaignState) => docs.campaign.apply(fn);
 
-  const [showSetup, setShowSetup] = useState(() => !state.scenario && state.groups.length === 0 && !docs.partyId);
   const [showShare, setShowShare] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
+  const [showEnd, setShowEnd] = useState(false);
   const [view, setView] = useState<'play' | 'campaign'>('play');
+  /** Scenario picked in the campaign view, preselected on the setup screen. */
+  const [preset, setPreset] = useState<string>();
+  /** Message for the setup screen after a scenario ends. */
+  const [notice, setNotice] = useState<string>();
+
+  const clearUndo = () => {
+    undoStack.current = [];
+    setCanUndo(false);
+  };
 
   const playScenario = (id: string) => {
-    if (state.scenario && state.scenario !== id && !confirm('Start this scenario? The current game will be reset.'))
-      return;
-    if (state.scenario !== id) dispatch({ type: 'startScenario', id });
-    setShowSetup(false);
+    if (state.scenario && state.scenario !== id) {
+      alert('A scenario is in progress. Complete or abandon it before starting another one.');
+    } else if (!state.scenario) {
+      setPreset(id);
+    }
     setView('play');
   };
 
+  const startScenario = (id: string, level: number, characters: NewCharacter[]) => {
+    dispatch({ type: 'startScenario', id, level, characters });
+    setNotice(undefined);
+    setPreset(undefined);
+  };
+
+  const completeScenario = () => {
+    const id = state.scenario!;
+    const idx = campaignIndex(data);
+    const availableBefore = new Set(
+      data.campaign.filter((c) => scenarioStatus(c, campaign, idx).status === 'available').map((c) => c.id),
+    );
+    updateCampaign((c) => (c.completed.includes(id) ? c : { ...c, completed: [...c.completed, id] }));
+    const after = docs.campaign.view;
+    const unlocked = data.campaign.filter(
+      (c) => !c.solo && !availableBefore.has(c.id) && scenarioStatus(c, after, idx).status === 'available',
+    );
+    const done = data.scenarios.find((s) => s.id === id);
+    setNotice(
+      `${done ? scenarioLabel(done) : 'Scenario'} completed.` +
+        (unlocked.length ? ` Now available: ${unlocked.map((c) => scenarioLabel(c)).join(', ')}.` : ''),
+    );
+    docs.game.apply((s) => gameReducer(s, { type: 'endScenario' }));
+    clearUndo();
+    setShowEnd(false);
+  };
+
+  const abandonScenario = () => {
+    docs.game.apply((s) => gameReducer(s, { type: 'endScenario' }));
+    clearUndo();
+    setNotice(undefined);
+    setShowEnd(false);
+  };
+
   const order = useMemo(() => turnOrder(state, data), [state]);
-  const offBoard = state.groups.filter((g) => g.standees.length === 0);
+  const idleObjectives = [...new Set(state.objectives.filter((o) => o.initiative === undefined).map((o) => o.name))];
   const scenario = data.scenarios.find((s) => s.id === state.scenario);
   const blocked = state.pendingRules.length > 0;
 
@@ -78,35 +127,23 @@ export default function App({ docs }: { docs: AppDocs }) {
             Campaign
           </button>
         </div>
-        {view === 'play' && (
+        {view === 'play' && !scenario && (
+          <>
+            <div className="round">
+              <strong>Scenario setup</strong>
+            </div>
+            <div className="spacer" />
+          </>
+        )}
+        {view === 'play' && scenario && (
           <>
             <div className="round">
               <strong>Round {state.round}</strong>
-              <span className="muted">{scenario ? scenarioLabel(scenario) : 'No scenario'}</span>
+              <span className="muted">{scenarioLabel(scenario)}</span>
             </div>
-
-            <label>
-              Lvl
-              <select
-                value={state.level}
-                onChange={(e) => dispatch({ type: 'setLevel', level: Number(e.target.value) })}
-              >
-                {Array.from({ length: 8 }, (_, i) => (
-                  <option key={i}>{i}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Players
-              <select
-                value={state.playerCount}
-                onChange={(e) => dispatch({ type: 'setPlayerCount', count: Number(e.target.value) })}
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
+            <span className="level-badge" title="Scenario level and number of characters, set at the start">
+              Lvl {state.level} · {state.playerCount}P
+            </span>
 
             <div className="elements">
               {ELEMENTS.map((el) => (
@@ -123,17 +160,12 @@ export default function App({ docs }: { docs: AppDocs }) {
             </div>
 
             <div className="spacer" />
-            <button
-              className="ghost"
-              disabled={!canUndo}
-              onClick={undo}
-              title="Undo your last change"
-              aria-label="Undo"
-            >
+            <button className="ghost" disabled={!canUndo} onClick={undo} title="Undo your last change" aria-label="Undo">
               ↶
             </button>
-            <button className="ghost" onClick={() => setShowSetup(true)}>
-              Setup
+            <button onClick={() => setShowAdd(true)}>+ Add</button>
+            <button className="ghost" onClick={() => setShowEnd(true)}>
+              End
             </button>
             {state.phase === 'draw' ? (
               <button
@@ -162,17 +194,29 @@ export default function App({ docs }: { docs: AppDocs }) {
 
       {view === 'campaign' ? (
         <CampaignView campaign={campaign} update={updateCampaign} onPlay={playScenario} />
+      ) : !scenario ? (
+        <SetupScreen
+          key={preset ?? ''}
+          campaign={campaign}
+          updateCampaign={updateCampaign}
+          preset={preset}
+          notice={notice}
+          onStart={startScenario}
+        />
       ) : (
         <main>
           <div className="turns">
-            {order.length === 0 && (
-              <p className="muted empty">Open Setup to start a scenario or add monsters and characters.</p>
+            {order.length === 0 && idleObjectives.length === 0 && (
+              <p className="muted empty">Nothing on the board. Use “+ Add” to add monsters, objects or players.</p>
             )}
             {order.map((t) =>
               t.kind === 'character' ? (
-                <CharacterCard
-                  key={t.id}
-                  character={state.characters.find((c) => c.id === t.id)!}
+                <CharacterCard key={t.id} character={state.characters.find((c) => c.id === t.id)!} dispatch={dispatch} />
+              ) : t.kind === 'objective' ? (
+                <ObjectiveCard
+                  key={`objective:${t.id}`}
+                  name={t.id}
+                  objectives={state.objectives.filter((o) => o.name === t.id)}
                   dispatch={dispatch}
                 />
               ) : (
@@ -184,9 +228,14 @@ export default function App({ docs }: { docs: AppDocs }) {
                 />
               ),
             )}
-            {offBoard.length > 0 && <h3 className="divider">Not on the board</h3>}
-            {offBoard.map((g) => (
-              <MonsterGroupCard key={g.monster} group={g} state={state} dispatch={dispatch} />
+            {idleObjectives.length > 0 && <h3 className="divider">Objectives</h3>}
+            {idleObjectives.map((name) => (
+              <ObjectiveCard
+                key={`objective:${name}`}
+                name={name}
+                objectives={state.objectives.filter((o) => o.name === name)}
+                dispatch={dispatch}
+              />
             ))}
           </div>
 
@@ -198,8 +247,16 @@ export default function App({ docs }: { docs: AppDocs }) {
         </main>
       )}
 
-      {showSetup && view === 'play' && (
-        <SetupDialog state={state} dispatch={dispatch} onClose={() => setShowSetup(false)} />
+      {showAdd && scenario && view === 'play' && (
+        <AddMenu state={state} campaign={campaign} dispatch={dispatch} onClose={() => setShowAdd(false)} />
+      )}
+      {showEnd && scenario && view === 'play' && (
+        <EndScenarioDialog
+          scenarioId={scenario.id}
+          onComplete={completeScenario}
+          onAbandon={abandonScenario}
+          onClose={() => setShowEnd(false)}
+        />
       )}
       {showShare && <ShareDialog docs={docs} onClose={() => setShowShare(false)} />}
     </div>
