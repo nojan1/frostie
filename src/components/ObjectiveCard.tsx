@@ -1,24 +1,28 @@
 import type { GameAction, Objective } from '../game/state';
 import { ConditionPicker } from './ConditionPicker';
+import { TurnToggle, type TurnMark } from './TurnToggle';
 
 interface Props {
   name: string;
   /** All objectives with this name. */
   objectives: Objective[];
+  /** Set while a round is being played, for objectives that take a turn. */
+  turn?: TurnMark;
   dispatch: (a: GameAction) => void;
 }
 
 /** Objectives/NPCs with the same name (Crate 1, Crate 2…). Each leaves the board when its HP reaches 0. */
-export function ObjectiveCard({ name, objectives, dispatch }: Props) {
+export function ObjectiveCard({ name, objectives, turn, dispatch }: Props) {
   const first = objectives[0];
   if (!first) return null;
   return (
-    <section className={`card objective ${first.escort ? 'escort' : ''}`}>
+    <section className={`card objective ${first.escort ? 'escort' : ''} ${turn?.done ? 'turn-done' : ''}`}>
       <div className="objective-title">
         {first.initiative !== undefined && <span className="initiative">{first.initiative}</span>}
         <h2>{name}</h2>
         {first.escort && <span className="tag ally">escort</span>}
         {first.initiative === undefined && <span className="muted small">objective</span>}
+        {turn && <TurnToggle name={name} turn={turn} />}
       </div>
       <ul className="standees">
         {objectives.map((o) => (

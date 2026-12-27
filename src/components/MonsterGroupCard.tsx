@@ -7,14 +7,17 @@ import type { ResolvedStat } from '../game/types';
 import { AbilityCard } from './AbilityCard';
 import { ActionList } from './ActionList';
 import { ConditionPicker } from './ConditionPicker';
+import { TurnToggle, type TurnMark } from './TurnToggle';
 
 interface Props {
   group: MonsterGroup;
   state: GameState;
+  /** Set while a round is being played. */
+  turn?: TurnMark;
   dispatch: (a: GameAction) => void;
 }
 
-export function MonsterGroupCard({ group, state, dispatch }: Props) {
+export function MonsterGroupCard({ group, state, turn, dispatch }: Props) {
   const monster = data.monsters[group.monster];
   const deck = data.decks[group.deck] ?? [];
   const card = group.current !== undefined ? deck[group.current] : undefined;
@@ -27,7 +30,7 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
   const full = monster.count > 0 && usedNumbers.size >= monster.count;
 
   return (
-    <section className={`card monster ${group.standees.length ? '' : 'off-board'} ${group.ally ? 'ally' : ''}`}>
+    <section className={`card monster ${group.standees.length ? '' : 'off-board'} ${group.ally ? 'ally' : ''} ${turn?.done ? 'turn-done' : ''}`}>
       <div className="monster-id">
         <div className="portrait-wrap">
           {monster.thumbnail ? (
@@ -46,6 +49,7 @@ export function MonsterGroupCard({ group, state, dispatch }: Props) {
           </div>
           <p className="muted small">{group.drawPile.length} cards left</p>
         </div>
+        {turn && <TurnToggle name={monster.displayName} turn={turn} />}
       </div>
 
       <div className="stat-columns">

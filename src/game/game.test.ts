@@ -4,7 +4,7 @@ import { mergeActions, renderActions, resolveLabel, type RenderedAction } from '
 import { evaluate } from './expression';
 import { changeCampaign, classHealth, emptyCampaign, newNote, recommendedLevel, unlockChanges } from './campaign';
 import { describeRule } from './rules';
-import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnOrder, type GameState } from './state';
+import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnKey, turnOrder, type GameState } from './state';
 import { evalFormula, resolveStat } from './stats';
 import type { GameData } from './types';
 
@@ -439,6 +439,23 @@ describe('party', () => {
     expect(recommendedLevel([3, 4], 1)).toBe(3);
     expect(recommendedLevel([1], -1)).toBe(0);
     expect(recommendedLevel([9, 9], 2)).toBe(7);
+  });
+});
+
+describe('turn tracking', () => {
+  it('marks turns while a round is played and clears them when it ends', () => {
+    const reducer = createReducer(data, seeded());
+    let s = reducer(initialState(seeded()), { type: 'startScenario', id: '0', characters: [{ name: 'Ana', maxHp: 8 }] });
+    const keys = turnOrder(s, data).map(turnKey);
+    expect(keys.length).toBeGreaterThan(1);
+    // Nobody has a turn before abilities are drawn.
+    expect(reducer(s, { type: 'toggleTurnDone', key: keys[0] })).toBe(s);
+    s = reducer(s, { type: 'drawAbilities' });
+    for (const key of keys) s = reducer(s, { type: 'toggleTurnDone', key });
+    expect(s.turnsDone).toEqual(keys);
+    s = reducer(s, { type: 'toggleTurnDone', key: keys[0] });
+    expect(s.turnsDone).toEqual(keys.slice(1));
+    expect(reducer(s, { type: 'endRound' }).turnsDone).toEqual([]);
   });
 });
 

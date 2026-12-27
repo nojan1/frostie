@@ -2,12 +2,20 @@ import { data } from '../game/data';
 import { imageUrl } from '../game/images';
 import type { Character, GameAction } from '../game/state';
 import { ConditionPicker } from './ConditionPicker';
+import { TurnToggle, type TurnMark } from './TurnToggle';
 
-export function CharacterCard({ character: c, dispatch }: { character: Character; dispatch: (a: GameAction) => void }) {
+interface Props {
+  character: Character;
+  /** Set while a round is being played. */
+  turn?: TurnMark;
+  dispatch: (a: GameAction) => void;
+}
+
+export function CharacterCard({ character: c, turn, dispatch }: Props) {
   const cls = data.characters.find((x) => x.name === c.classId);
   const update = (patch: Partial<Omit<Character, 'id'>>) => dispatch({ type: 'updateCharacter', id: c.id, patch });
   return (
-    <section className={`card character ${c.hp === 0 ? 'dead' : ''}`}>
+    <section className={`card character ${c.hp === 0 ? 'dead' : ''} ${turn?.done ? 'turn-done' : ''}`}>
       <input
         className="initiative"
         inputMode="numeric"
@@ -50,6 +58,7 @@ export function CharacterCard({ character: c, dispatch }: { character: Character
         active={c.conditions}
         onToggle={(condition) => dispatch({ type: 'toggleCharacterCondition', id: c.id, condition })}
       />
+      {turn && c.hp > 0 && <TurnToggle name={c.name} turn={turn} />}
     </section>
   );
 }

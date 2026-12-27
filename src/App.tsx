@@ -17,7 +17,7 @@ import { ShareDialog, SyncBadge } from './components/ShareDialog';
 import { iconFor } from './game/actions';
 import { changeCampaign, newNote, type CampaignState, type LogEvent } from './game/campaign';
 import { data, scenarioLabel } from './game/data';
-import { createReducer, ELEMENTS, turnOrder, type GameAction, type GameState, type NewCharacter } from './game/state';
+import { createReducer, ELEMENTS, turnKey, turnOrder, type GameAction, type GameState, type NewCharacter, type TurnEntry } from './game/state';
 import type { AppDocs } from './sync/setup';
 import { applyTheme, storedTheme, THEMES, type Theme } from './theme';
 
@@ -148,6 +148,11 @@ export default function App({ docs }: { docs: AppDocs }) {
 
   const order = useMemo(() => turnOrder(state, data), [state]);
   const idleObjectives = [...new Set(state.objectives.filter((o) => o.initiative === undefined).map((o) => o.name))];
+  const turnMark = (t: TurnEntry) => {
+    if (state.phase !== 'play') return undefined;
+    const key = turnKey(t);
+    return { done: state.turnsDone.includes(key), onToggle: () => dispatch({ type: 'toggleTurnDone', key }) };
+  };
   const scenario = data.scenarios.find((s) => s.id === state.scenario);
   const blocked = state.pendingRules.length > 0;
 
@@ -251,12 +256,18 @@ export default function App({ docs }: { docs: AppDocs }) {
             )}
             {order.map((t) =>
               t.kind === 'character' ? (
-                <CharacterCard key={t.id} character={state.characters.find((c) => c.id === t.id)!} dispatch={dispatch} />
+                <CharacterCard
+                  key={t.id}
+                  character={state.characters.find((c) => c.id === t.id)!}
+                  turn={turnMark(t)}
+                  dispatch={dispatch}
+                />
               ) : t.kind === 'objective' ? (
                 <ObjectiveCard
                   key={`objective:${t.id}`}
                   name={t.id}
                   objectives={state.objectives.filter((o) => o.name === t.id)}
+                  turn={turnMark(t)}
                   dispatch={dispatch}
                 />
               ) : (
@@ -264,6 +275,7 @@ export default function App({ docs }: { docs: AppDocs }) {
                   key={t.id}
                   group={state.groups.find((g) => g.monster === t.id)!}
                   state={state}
+                  turn={turnMark(t)}
                   dispatch={dispatch}
                 />
               ),

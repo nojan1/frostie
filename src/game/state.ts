@@ -114,6 +114,8 @@ export interface GameState {
   revealed: string[];
   round: number;
   phase: 'draw' | 'play';
+  /** Who has taken their turn this round, as turnKey(); cleared when the round ends. */
+  turnsDone: string[];
   elements: Record<Element, ElementState>;
   /** Elements a rule keeps strong for the whole scenario. */
   permanentElements: Element[];
@@ -163,6 +165,7 @@ export function initialState(rng: Rng): GameState {
     objectives: [],
     modifiers: { drawPile: shuffle(BASE_MODIFIERS, rng), discard: [], lastDrawn: [] },
     kills: {},
+    turnsDone: [],
     pendingRules: [],
     notes: [],
     appliedRules: [],
@@ -204,6 +207,8 @@ export type GameAction =
   | { type: 'toggleCharacterCondition'; id: string; condition: string }
   | { type: 'drawAbilities' }
   | { type: 'endRound' }
+  /** key: turnKey() of a turn-order entry. Only while a round is being played. */
+  | { type: 'toggleTurnDone'; key: string }
   | { type: 'cycleElement'; element: Element }
   | { type: 'drawModifier'; count: 1 | 2 }
   | { type: 'addModifier'; card: 'bless' | 'curse' }
@@ -576,6 +581,7 @@ export function createReducer(data: GameData, rng: Rng) {
           ...triggered,
           round: s.round + 1,
           phase: 'draw',
+          turnsDone: [],
           groups: s.groups.map(endRoundFor),
           characters: s.characters.map((c) => ({ ...c, initiative: undefined })),
           elements: Object.fromEntries(
@@ -587,6 +593,13 @@ export function createReducer(data: GameData, rng: Rng) {
           modifiers: needsShuffle ? reshuffleModifiers(s.modifiers) : { ...s.modifiers, lastDrawn: [] },
         };
       }
+
+      case 'toggleTurnDone':
+        if (s.phase !== 'play') return s;
+        return {
+          ...s,
+          turnsDone: s.turnsDone.includes(action.key) ? s.turnsDone.filter((k) => k !== action.key) : [...s.turnsDone, action.key],
+        };
 
       case 'cycleElement': {
         const order: ElementState[] = ['inert', 'strong', 'waning'];
@@ -701,6 +714,8 @@ export interface TurnEntry {
   name: string;
   initiative?: number;
 }
+
+export const turnKey = (t: Pick<TurnEntry, 'kind' | 'id'>) => `${t.kind}:${t.id}`;
 
 /**
  * Initiative order. Ties: characters act before monsters (Frosthaven rule);

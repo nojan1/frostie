@@ -72,6 +72,17 @@ aside .card h2 { font-size: 0.95rem; margin-bottom: 0.3rem; }
   font-weight: 700; font-size: 1.05rem; text-align: center; padding: 0;
 }
 
+/* Turn taken this round. Only the parts that no longer matter fade: HP and conditions stay
+   readable, and dimming the whole card would push its condition menu behind the next card. */
+.turn-toggle { min-height: 44px; min-width: 5.2rem; white-space: nowrap; color: var(--muted); }
+.turn-toggle.on { background: var(--tint-good); border-color: var(--hp); color: var(--good); font-weight: 600; }
+.monster-id .turn-toggle { align-self: flex-start; margin-top: 0.3rem; }
+.objective-title .turn-toggle { margin-left: auto; }
+.turn-done { background: transparent; }
+.turn-done :is(.portrait-wrap, .monster-title, .stat-columns, .ability-slot, .char-title, h2),
+.turn-done .initiative { opacity: 0.4; }
+.turn-done :is(.portrait-wrap .initiative, .monster-title h2, .char-title h2) { opacity: 1; }
+
 /* ---------------------------------------------------------------- monster card */
 .card.monster {
   display: grid;
@@ -233,6 +244,7 @@ summary.chip::-webkit-details-marker { display: none; }
   .turns, aside { overflow: visible; }
   aside { order: -1; border-left: 0; background: none; padding-bottom: 0; }
   .card.monster { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'id' 'stats' 'card' 'standees'; }
+  .monster-id .turn-toggle { margin: 0 0 0 auto; align-self: center; }
   .ability-slot { width: min(100%, 300px); justify-self: center; }
   .monster-title { margin-left: 0.7rem; }
   .monster-id { flex-direction: row; align-items: center; }
