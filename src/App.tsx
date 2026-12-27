@@ -325,10 +325,14 @@ export default function App({ docs }: { docs: AppDocs }) {
   );
 }
 
+/** Release number, set when the image is built (see Dockerfile); 'dev' for local builds. */
+const version = String(import.meta.env.VITE_APP_VERSION || 'dev').replace(/^(?=\d)/, 'v');
+
 function Footer() {
   const [theme, setTheme] = useState<Theme>(storedTheme);
   return (
     <footer className="footer">
+      <span className="version">Frosthaven Companion {version}</span>
       <span className="credits">
         Data and images: Gloomhaven Secretariat ({data.source.license}), commit {data.source.commit.slice(0, 7)}. Frosthaven and all
         game art © Cephalofair Games.

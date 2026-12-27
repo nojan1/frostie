@@ -23,7 +23,11 @@ RUN if [ "$REFRESH_DATA" = "true" ] || [ ! -f src/data/fh.generated.json ] || [ 
       npm run import-data; \
     fi
 
-RUN npm test && npm run build
+RUN npm test
+
+# Shown in the app's footer; the release workflow passes the release version.
+ARG APP_VERSION=dev
+RUN VITE_APP_VERSION="$APP_VERSION" npm run build
 
 # ---- production dependencies only (the server needs just `ws`)
 FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine AS deps

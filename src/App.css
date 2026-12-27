@@ -450,6 +450,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
   padding: 0.2rem 1rem; padding-bottom: max(0.2rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--border); background: var(--panel); font-size: 0.75rem; color: var(--muted);
 }
+.footer .version { white-space: nowrap; color: var(--text); }
 .footer .credits { flex: 1; min-width: 0; }
 .footer label { display: flex; align-items: center; gap: 0.35rem; }
 .footer select { padding: 0.1rem 0.4rem; min-height: 30px; font-size: 0.8rem; }
@@ -487,4 +488,6 @@ button.danger { border-color: var(--boss); color: var(--boss); }
 @media (max-width: 560px) {
   .roster li { flex-wrap: wrap; }
   .roster-pick { flex-basis: 100%; }
+  .footer .version { flex: 1; }
+  .footer .credits { flex-basis: 100%; order: 1; }
 }

@@ -81,7 +81,7 @@ docker run -d -p 8080:8080 -v frosthaven-data:/data --restart unless-stopped fro
 
 ### Published images
 
-Publishing a GitHub release (tag `v1.2.3`) runs `.github/workflows/release.yml`, which builds the image for amd64 and arm64 and pushes it to the GitHub Container Registry as `ghcr.io/nojan1/frostie` with the tags `1.2.3`, `1.2`, `1` and `latest` (pre-releases don't move `latest`; `1` is skipped for 0.x). You can also run it by hand from the Actions tab.
+Publishing a GitHub release (tag `v1.2.3`) runs `.github/workflows/release.yml`, which builds the image for amd64 and arm64 and pushes it to the GitHub Container Registry as `ghcr.io/nojan1/frostie` with the tags `1.2.3`, `1.2`, `1` and `latest` (pre-releases don't move `latest`; `1` is skipped for 0.x). The version is shown in the app's footer (local builds say `dev`; set it with `--build-arg APP_VERSION=…`). You can also run it by hand from the Actions tab.
 
 ```sh
 docker run -d -p 8080:8080 -v frosthaven-data:/data --restart unless-stopped ghcr.io/nojan1/frostie:latest
