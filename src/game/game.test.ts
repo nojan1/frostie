@@ -3,6 +3,7 @@ import { data as loaded } from './data';
 import { mergeActions, renderActions, resolveLabel, type RenderedAction } from './actions';
 import { evaluate } from './expression';
 import { changeCampaign, classHealth, emptyCampaign, newNote, recommendedLevel, unlockChanges } from './campaign';
+import { quipFor } from './eggs';
 import { describeRule } from './rules';
 import { BASE_MODIFIERS, createReducer, effectiveStat, initialState, turnKey, turnOrder, type GameState } from './state';
 import { evalFormula, resolveStat } from './stats';
@@ -456,6 +457,29 @@ describe('turn tracking', () => {
     s = reducer(s, { type: 'toggleTurnDone', key: keys[0] });
     expect(s.turnsDone).toEqual(keys.slice(1));
     expect(reducer(s, { type: 'endRound' }).turnsDone).toEqual([]);
+  });
+});
+
+describe('easter eggs', () => {
+  const reducer = createReducer(data, seeded());
+  const s = reducer(initialState(seeded()), { type: 'startScenario', id: '0', characters: [{ name: 'Ana', maxHp: 8 }] });
+  const drawn = (...lastDrawn: GameState['modifiers']['lastDrawn']) => ({ ...s, modifiers: { ...s.modifiers, lastDrawn } });
+  const draw = { type: 'drawModifier', count: 1 } as const;
+
+  it('only remarks on special moments', () => {
+    expect(quipFor(s, drawn('x2'), draw, () => 0)).toMatch(/Critical/);
+    expect(quipFor(s, drawn('null'), draw, () => 0)).toMatch(/Whiff/);
+    expect(quipFor(s, drawn('x2', 'null'), draw, () => 0.99)).toMatch(/sense of humour/);
+    expect(quipFor(s, drawn(), draw)).toBeUndefined();
+    expect(quipFor(s, { ...s, round: 2 }, { type: 'endRound' })).toBeUndefined();
+    expect(quipFor(s, { ...s, round: 10 }, { type: 'endRound' })).toMatch(/Round 10/);
+  });
+
+  it('notices when the whole party goes down, once', () => {
+    const hit = { type: 'updateCharacter', id: s.characters[0].id, patch: { hp: 0 } } as const;
+    const down = reducer(s, hit);
+    expect(quipFor(s, down, hit)).toMatch(/exhausted/);
+    expect(quipFor(down, down, hit)).toBeUndefined();
   });
 });
 

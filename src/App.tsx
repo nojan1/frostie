@@ -8,6 +8,7 @@ import { RemindersPanel } from './components/RemindersPanel';
 import { ModifierDeckPanel } from './components/ModifierDeckPanel';
 import { MonsterGroupCard } from './components/MonsterGroupCard';
 import { RulesPanel } from './components/RulesPanel';
+import { EasterEggs, type Eggs } from './components/EasterEggs';
 import { AddMenu } from './components/AddMenu';
 import { EndScenarioDialog } from './components/EndScenarioDialog';
 import { ObjectiveCard } from './components/ObjectiveCard';
@@ -17,6 +18,7 @@ import { ShareDialog, SyncBadge } from './components/ShareDialog';
 import { iconFor } from './game/actions';
 import { changeCampaign, newNote, type CampaignState, type LogEvent } from './game/campaign';
 import { data, scenarioLabel } from './game/data';
+import { quipFor, VERSION_TAPS } from './game/eggs';
 import { createReducer, ELEMENTS, turnKey, turnOrder, type GameAction, type GameState, type NewCharacter, type TurnEntry } from './game/state';
 import type { AppDocs } from './sync/setup';
 import { applyTheme, storedTheme, THEMES, type Theme } from './theme';
@@ -42,11 +44,16 @@ export default function App({ docs }: { docs: AppDocs }) {
       }),
     [docs],
   );
+  const [eggs, setEggs] = useState<Eggs>({});
+  const say = (text: string) => setEggs((e) => ({ ...e, quip: { id: Date.now(), text } }));
+
   const dispatch = (action: GameAction) => {
     const prev = docs.game.view;
     if (docs.game.apply((s) => gameReducer(s, action))) {
       undoStack.current = [prev, ...undoStack.current].slice(0, UNDO_LIMIT);
       setCanUndo(true);
+      const quip = quipFor(prev, docs.game.view, action);
+      if (quip) say(quip);
     }
   };
   const undo = () => {
@@ -126,8 +133,19 @@ export default function App({ docs }: { docs: AppDocs }) {
       `${done ? scenarioLabel(done) : 'Scenario'} completed.` + (unlocked.length ? ` Unlocked: ${unlocked.map(label).join(', ')}.` : ''),
     );
     docs.game.apply((s) => gameReducer(s, { type: 'endScenario' }));
+    setEggs((e) => ({ ...e, burst: Date.now() }));
     clearUndo();
     setShowEnd(false);
+  };
+
+  /** Tapping the version number: a snowstorm, or something faster in the Nyan theme. */
+  const versionSecret = () => {
+    if (storedTheme() === 'nyan' && !eggs.snow) {
+      setEggs((e) => ({ ...e, flyby: Date.now() }));
+      return;
+    }
+    say(eggs.snow ? 'The storm has passed.' : 'A storm rolls in over Frosthaven…');
+    setEggs((e) => ({ ...e, snow: !e.snow }));
   };
 
   const abandonScenario = (note: string) => {
@@ -311,7 +329,8 @@ export default function App({ docs }: { docs: AppDocs }) {
           onClose={() => setShowEnd(false)}
         />
       )}
-      <Footer />
+      <Footer onSecret={versionSecret} />
+      <EasterEggs eggs={eggs} onDone={(key) => setEggs((e) => ({ ...e, [key]: undefined }))} />
       {showCampaigns && (
         <CampaignsDialog
           docs={docs}
@@ -328,11 +347,20 @@ export default function App({ docs }: { docs: AppDocs }) {
 /** Release number, set when the image is built (see Dockerfile); 'dev' for local builds. */
 const version = String(import.meta.env.VITE_APP_VERSION || 'dev').replace(/^(?=\d)/, 'v');
 
-function Footer() {
+function Footer({ onSecret }: { onSecret: () => void }) {
+  const taps = useRef({ count: 0, last: 0 });
+  const tap = () => {
+    const now = Date.now();
+    const count = now - taps.current.last < 1000 ? taps.current.count + 1 : 1;
+    taps.current = { count: count % VERSION_TAPS, last: now };
+    if (count === VERSION_TAPS) onSecret();
+  };
   const [theme, setTheme] = useState<Theme>(storedTheme);
   return (
     <footer className="footer">
-      <span className="version">Frosthaven Companion {version}</span>
+      <span className="version" onClick={tap}>
+        Frosthaven Companion {version}
+      </span>
       <span className="credits">
         Data and images: Gloomhaven Secretariat ({data.source.license}), commit {data.source.commit.slice(0, 7)}. Frosthaven and all
         game art © Cephalofair Games.
