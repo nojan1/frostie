@@ -134,6 +134,17 @@ aside .card h2 { font-size: 0.95rem; margin-bottom: 0.3rem; }
 .hp { min-width: 3.3rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 .hpbar { height: 4px; background: var(--bg); border-radius: 2px; margin: 0.25rem 0; overflow: hidden; }
 .hpbar > div { height: 100%; background: var(--hp); transition: width 0.15s; }
+.num-picker { position: relative; }
+.num-picker summary { list-style: none; cursor: pointer; width: 2rem; min-height: 40px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 6px; }
+.num-picker summary::-webkit-details-marker { display: none; }
+.num-menu {
+  position: absolute; z-index: 20; top: 2.9rem; left: 0; display: grid; grid-template-columns: repeat(5, 44px); gap: 0.3rem; padding: 0.5rem;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px #000a;
+}
+.num-menu button { position: relative; min-height: 44px; padding: 0; font-weight: 700; }
+.num-menu .on { background: var(--chip-on); border-color: var(--accent); }
+.num-menu .taken { color: var(--muted); }
+.num-menu .taken span { position: absolute; right: 3px; bottom: 0; font-size: 0.65rem; }
 .add-standees { margin-bottom: 0; }
 .add-standees button { min-height: 36px; }
 button.elite { border-color: var(--elite); }

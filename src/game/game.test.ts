@@ -460,6 +460,39 @@ describe('turn tracking', () => {
   });
 });
 
+describe('standee numbers', () => {
+  const reducer = createReducer(data, seeded());
+  const M = 'algox-archer';
+  const add = (s: GameState, ...types: ('normal' | 'elite')[]) =>
+    types.reduce((x, standeeType) => reducer(x, { type: 'addStandee', monster: M, standeeType }), s);
+  const list = (s: GameState) => s.groups.find((g) => g.monster === M)!.standees.map((st) => `${st.type[0]}${st.number}`);
+  const start = initialState(seeded());
+
+  it('gives elites the lower numbers when adding alternately', () => {
+    expect(list(add(start, 'normal', 'elite', 'normal', 'elite'))).toEqual(['e1', 'e2', 'n3', 'n4']);
+  });
+
+  it('never renumbers standees from an earlier round, or that were hit', () => {
+    let s = add(start, 'normal', 'normal');
+    s = reducer(reducer(s, { type: 'drawAbilities' }), { type: 'endRound' });
+    expect(list(add(s, 'normal', 'elite'))).toEqual(['e3', 'n1', 'n2', 'n4']);
+    const hit = reducer(add(start, 'normal'), { type: 'changeStandeeHp', monster: M, number: 1, delta: -1 });
+    expect(list(add(hit, 'elite'))).toEqual(['e2', 'n1']);
+  });
+
+  it('changes a number, swapping if it is taken, and then keeps it', () => {
+    let s = add(start, 'elite', 'normal');
+    s = reducer(s, { type: 'changeStandeeHp', monster: M, number: 1, delta: -1 });
+    const hp = s.groups[0].standees[0].hp;
+    s = reducer(s, { type: 'setStandeeNumber', monster: M, number: 1, to: 2 });
+    expect(list(s)).toEqual(['e2', 'n1']);
+    expect(s.groups[0].standees[0].hp).toBe(hp);
+    s = reducer(s, { type: 'setStandeeNumber', monster: M, number: 1, to: 5 });
+    expect(list(add(s, 'elite'))).toEqual(['e1', 'e2', 'n5']);
+    expect(reducer(s, { type: 'setStandeeNumber', monster: M, number: 5, to: 99 })).toBe(s);
+  });
+});
+
 describe('easter eggs', () => {
   const reducer = createReducer(data, seeded());
   const s = reducer(initialState(seeded()), { type: 'startScenario', id: '0', characters: [{ name: 'Ana', maxHp: 8 }] });

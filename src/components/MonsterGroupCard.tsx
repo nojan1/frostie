@@ -1,7 +1,7 @@
 import { imageUrl } from '../game/images';
 import { iconFor, renderActions, resolveLabel } from '../game/actions';
 import { data } from '../game/data';
-import { effectiveStat, type GameAction, type GameState, type MonsterGroup } from '../game/state';
+import { effectiveStat, type GameAction, type GameState, type MonsterGroup, type Standee } from '../game/state';
 import { monsterTypes } from '../game/stats';
 import type { ResolvedStat } from '../game/types';
 import { AbilityCard } from './AbilityCard';
@@ -97,9 +97,12 @@ export function MonsterGroupCard({ group, state, turn, dispatch }: Props) {
             return (
               <li key={st.number} className={`standee ${st.type}`}>
                 <div className="standee-head">
-                  <span className="num" title={st.marker ? `Spawned at marker ${st.marker}` : undefined}>
-                    {st.number}
-                  </span>
+                  <StandeeNumber
+                    standee={st}
+                    count={monster.count || 10}
+                    used={usedNumbers}
+                    onChange={(to) => dispatch({ type: 'setStandeeNumber', monster: group.monster, number: st.number, to })}
+                  />
                   <button
                     className="hp-btn"
                     aria-label="Damage"
@@ -150,5 +153,41 @@ export function MonsterGroupCard({ group, state, turn, dispatch }: Props) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** The standee's number; tap it to pick another. Taken numbers swap. */
+function StandeeNumber(props: { standee: Standee; count: number; used: Set<number>; onChange: (to: number) => void }) {
+  const { standee: st, count, used, onChange } = props;
+  const marker = st.marker ? `Spawned at marker ${st.marker}` : undefined;
+  if (count < 2) {
+    return (
+      <span className="num" title={marker}>
+        {st.number}
+      </span>
+    );
+  }
+  return (
+    <details className="num-picker">
+      <summary className="num" title={marker ?? 'Change number'} aria-label={`Number ${st.number}, change`}>
+        {st.number}
+      </summary>
+      <div className="num-menu">
+        {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            className={n === st.number ? 'on' : used.has(n) ? 'taken' : ''}
+            aria-label={used.has(n) && n !== st.number ? `${n}, swap` : `${n}`}
+            onClick={(e) => {
+              e.currentTarget.closest('details')!.open = false;
+              onChange(n);
+            }}
+          >
+            {n}
+            {used.has(n) && n !== st.number && <span aria-hidden>⇄</span>}
+          </button>
+        ))}
+      </div>
+    </details>
   );
 }

@@ -40,6 +40,8 @@ export interface Standee {
   conditions: string[];
   /** Spawned during the scenario by a special rule (e.g. at a marker). */
   marker?: string;
+  /** Round and phase it was added in, while its number may still change to put elites first. */
+  placed?: string;
 }
 
 export interface MonsterGroup {
@@ -197,6 +199,8 @@ export type GameAction =
   | { type: 'reveal'; key: string }
   | { type: 'addGroup'; monster: string }
   | { type: 'addStandee'; monster: string; standeeType: MonsterType; number?: number }
+  /** Give a standee another number; if that one is taken, the two swap. */
+  | { type: 'setStandeeNumber'; monster: string; number: number; to: number }
   | { type: 'changeStandeeHp'; monster: string; number: number; delta: number }
   | { type: 'toggleStandeeCondition'; monster: string; number: number; condition: string }
   | ({ type: 'addCharacter' } & NewCharacter)
@@ -268,8 +272,17 @@ export function createReducer(data: GameData, rng: Rng) {
     const limit = m.count || 99;
     const free = number ?? Array.from({ length: limit }, (_, i) => i + 1).find((n) => !used.has(n));
     if (free === undefined || used.has(free)) return s;
-    const standee: Standee = { number: free, type, hp: maxHp(s, monster, type), conditions: [], marker };
-    return mapGroup(s, monster, (g) => ({ ...g, standees: sortStandees([...g.standees, standee]) }));
+    const placed = number === undefined && !marker ? `${s.round}:${s.phase}` : undefined;
+    const standee: Standee = { number: free, type, hp: maxHp(s, monster, type), conditions: [], marker, placed };
+    if (!placed) return mapGroup(s, monster, (g) => ({ ...g, standees: sortStandees([...g.standees, standee]) }));
+
+    // Elites get the lower numbers. Only standees added at the same moment and still untouched
+    // share out their numbers; everyone else keeps the number that is already on the table.
+    const isFresh = (st: Standee) => st.placed === placed && st.conditions.length === 0 && st.hp === maxHp(s, monster, st.type);
+    const fresh = sortStandees([...group.standees.filter(isFresh), standee]);
+    const numbers = fresh.map((st) => st.number).sort((a, b) => a - b);
+    const standees = [...group.standees.filter((st) => !isFresh(st)), ...fresh.map((st, i) => ({ ...st, number: numbers[i] }))];
+    return mapGroup(s, monster, (g) => ({ ...g, standees: sortStandees(standees) }));
   };
 
   const newId = () => `${Date.now().toString(36)}-${Math.floor(rng() * 1e9).toString(36)}`;
@@ -491,6 +504,21 @@ export function createReducer(data: GameData, rng: Rng) {
         const m = data.monsters[action.monster];
         if (!m || !monsterTypes(m).includes(action.standeeType)) return s;
         return addStandee(s, action.monster, action.standeeType, action.number);
+      }
+
+      case 'setStandeeNumber': {
+        const { monster, number, to } = action;
+        const group = s.groups.find((g) => g.monster === monster);
+        if (!group?.standees.some((st) => st.number === number) || to === number) return s;
+        if (!Number.isInteger(to) || to < 1 || to > (data.monsters[monster]?.count || 99)) return s;
+        // Numbers chosen by hand stay put when more standees are added.
+        const swap = (st: Standee): Standee =>
+          st.number === number
+            ? { ...st, number: to, placed: undefined }
+            : st.number === to
+              ? { ...st, number, placed: undefined }
+              : st;
+        return mapGroup(s, monster, (g) => ({ ...g, standees: sortStandees(g.standees.map(swap)) }));
       }
 
       case 'changeStandeeHp': {
